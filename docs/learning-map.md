@@ -44,7 +44,7 @@
 | A6-1-T11 | README·리팩·채점 | README | 클린 venv 1커맨드, ALL PASS | 4 | T10 | ☐ |
 | A6-1-T12 | 보너스(Dropout/LeakyReLU/L2) | 실험 추가 | 게이트 통과 후에만. 죽은 ReLU를 실측으로 연결 | 6 | T11 | ☐ |
 
-## 4. 위험 · Plan B (studylog 04-plan에서)
+## 4. 위험 · Plan B (studylog 04-plan 의 원본 표를 그대로 옮긴 것)
 
 | 위험 | 대응 |
 |---|---|
