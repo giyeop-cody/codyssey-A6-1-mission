@@ -1,6 +1,6 @@
 {
   "mission": "A6-1",
-  "experiment_report_sha256": "5a4508fa80e4edd4e02154fcd17c008e517aeef00ba74ddf191e23c1bf2cebbe",
+  "experiment_report_sha256": "4be239afb5b962337c9db07b71a8a4ce2ac80d004152d76e56f3d1e1b6077fae",
   "all_passed": true,
   "G1": {
     "value": "max_rel_err=2.169e-08 (<=1e-7), eps=1e-5 rel_err=7.278e-11, float64=1.07e-10 vs float32=3.74e-05",

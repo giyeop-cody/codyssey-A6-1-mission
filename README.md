@@ -55,7 +55,8 @@ codyssey-A6-1-mission/
 ├── examples/
 │   ├── xor.py                       # [G2, G3] XOR 초기화·대칭성·옵티마이저·심층 기울기 실험
 │   ├── digits.py                    # [G4, 보너스] load_digits 1에폭 + Dropout/Weight Decay/활성화 실험
-│   └── mnist.py                     # [선택] 원본 MNIST 1에폭 (data/mnist/ 에 다운로드, 오프라인이면 건너뜀)
+│   ├── mnist.py                     # [선택] 원본 MNIST 1에폭 (data/mnist/ 에 다운로드, 오프라인이면 건너뜀)
+│   └── demo_zero_init.py            # 1초 라이브 시연: Zero vs Random vs He
 ├── figures/                         # fig1 gradcheck · fig2 XOR init · fig3 optimizer · fig4 digits · fig5 Zero/Random/He
 ├── reports/                         # *.json 실측치, verification_report.md, experiment_report.md, 세부 리포트, gates.json
 ├── report/                          # reports/*.md 사본 (원문 §2-1 의 report/ 경로 호환)
@@ -87,6 +88,7 @@ python3 gradient_check.py        # G1: 15개 모듈 수치 미분 검증 → rep
 python3 examples/xor.py          # G2, G3: Zero 실패 재현·대칭성 대조군·20시드 수렴
 python3 examples/digits.py       # G4, 보너스: load_digits 1에폭 + 정규화·활성화 실험
 python3 examples/mnist.py        # 선택: 원본 MNIST 1에폭 (인터넷 필요, 없으면 건너뜀)
+python3 examples/demo_zero_init.py   # 1초 시연: Zero/Random/He 의 loss·‖dW1‖·은닉 열 차이
 
 # 4. 검증
 MISSION_STRICT=1 python3 -m pytest -q
@@ -211,7 +213,7 @@ print(f"{float(loss.data):.4f}")
 
 1. **Zero 는 완전히 실패한다 (G2)**: $W=0$ 이면 $\hat y = \sigma(0) = 0.5$, $L = \ln 2 = 0.6931$. 역전파에서 $\delta_1 = \delta_2 W_2^\top \odot \phi'(z_1) = 0$ ($W_2 = 0$) 이므로 $\nabla_{W_1} L = 0$, 출력 편향도 양성 2·음성 2 의 기울기가 상쇄되어 0 → 50·100 에폭 후에도 `0.6931`, 정확도 `50.0%`, 20시드 `0/20`.
 2. **진짜 원인은 대칭성이다 (대조군)**: "기울기가 0 이라서" 와 "모든 뉴런이 같아서" 를 분리하려고 모든 가중치를 **0.5 로 같게** 초기화했다. 기울기는 0 이 아니고(tanh 최소 `‖dW1‖ = 2.83e-03`) 손실도 줄지만(1000 에폭 후 `0.4852`), 은닉 8개의 열 차이는 끝까지 `0.0` → 8개가 1개처럼 움직여 정확도 `75%` 에서 막힌다. Random/He 는 서로 다른 값으로 시작해 이 대칭을 처음부터 깬다.
-3. **Random vs He**: 얕은 XOR(fan-in 2·8)에서는 차이가 작다(평균 곡선이 0.1 아래로 내려가는 에폭 Random `51` vs He `45`). 차이는 fan-in 이 커질수록 드러난다 — 첫 스텝 손실이 load_digits(fan-in 64) Random **`29.3696`** vs He `2.4119`, 원본 MNIST(fan-in 784) Random **`109.9386`** vs He `2.3896`. 분산 1 의 가중치는 사전활성 분산을 $n_{in}$ 배 키워 Softmax 를 포화시킨다(확신에 찬 오답).
+3. **Random vs He**: 얕은 XOR 에서는 차이가 작다(평균 곡선이 0.1 아래로 내려가는 에폭 Random `51` vs He `45`). 구조적 이유가 있다 — XOR 첫 층은 $n_{in}=2$ 라 He 의 $\sqrt{2/2}=1$ 이 Random $N(0,1)$ 과 **완전히 같다**(같은 시드면 $W_1$ 도 같다). 다른 것은 출력층뿐($\sqrt{2/8}=0.5$ vs 1). 차이는 fan-in 이 커질수록 드러난다 — 첫 스텝 손실이 load_digits(fan-in 64) Random **`29.3696`** vs He `2.4119`, 원본 MNIST(fan-in 784) Random **`109.9386`** vs He `2.3896`. 분산 1 의 가중치는 사전활성 분산을 $n_{in}$ 배 키워 Softmax 를 포화시킨다(확신에 찬 오답).
 4. **He 가 ReLU 에 맞는 이유**: ReLU 는 입력의 절반을 0 으로 만들어 $E[\phi(z)^2] = \tfrac12 Var(z)$. $Var(W) = 2/n_{in}$ 이면 $Var(z^{(l+1)}) = n_{in} \cdot Var(W) \cdot \tfrac12 Var(z^{(l)}) = Var(z^{(l)})$ 로 층마다 분산이 보존된다.
 5. **G3 설정별 결과**: `he+relu h8 lr1.0` **`100%`** (`0.0236`), `h16` `100%` (`0.0187`), `he+tanh h8` `100%` (`0.0286`), `lecun_fan_in+tanh h8` `100%` (`0.0366`), `xavier+tanh h8` `95%` (`0.0495`, 정확도 `100.0%`), `random+relu h8` `95%` (`0.0556`), 작은 설정 `h4 lr0.5` `35%` (`0.2102` — 은닉 4개 중 일부가 Dead ReLU 가 되는 시드가 많다), `h4 lr1.0` `75%`.
 
