@@ -31,18 +31,18 @@
 
 | ID | 태스크 | 산출물 | 완료 기준 | h | 선행 | 상태 |
 |---|---|---|---|---|---|---|
-| A6-1-T1 | 손유도 노트 | `docs/02` 수식 표 | matmul·softmax·sigmoid 기울기를 종이에 먼저(기댓값 실수로 0.54 어긋난 적 있음) | 4 | G1 | ☐ |
-| A6-1-T2 | Tensor 코어 | `engine/tensor.py` | data/grad/`_backward`/`backward`. 30줄 스모크: dΣ(AB)/dA = [11,15,11,15] | 8 | T1 | ☐ |
-| A6-1-T3 | gradcheck 도구 | `engine/gradcheck.py` | rel.err ≤1e-7 @float64(기대 **1.07e-10**), ε 스윕 표(1e-3 **4.69e-07 FAIL**, 1e-4 4.69e-09, 1e-5 7.28e-11, 1e-7 2.49e-09, 1e-8 3.23e-08 **PASS**), float32는 원리상 불가(3.74e-05) | 6 | T2 | ◐ |
-| A6-1-T4 | 연산 확장 | +,−,×,÷,matmul,sum,reshape,tanh,relu,sigmoid,softmax | **한 연산씩** gradcheck 통과 후 다음. 테스트 자체를 검증: 부호 반전·합 누락을 심으면 **잡아야** PASS | 10 | T3 | ☐ |
-| A6-1-T5 | 레이어·초기화 | `nn/layers.py`, `nn/init.py` | Zero/Random/He/Xavier 4종, 파라미터 shape 로그 | 6 | T4 | ☐ |
-| A6-1-T6 | 옵티마이저 | SGD(+모멘텀), Adam | A2-1의 2차함수 결과 재현(momentum이 원형에선 **더 느림**) | 5 | T5 | ☐ |
-| A6-1-T7 | XOR + 초기화 비교 | `examples/xor.py` + 표 | Zero: loss 0.6931·acc 0.50·**0/20 시드**. He h4·lr0.5 **35%** → lr1.0 75% → h8 **100%** 달성률(시드 20) | 10 | T6 | ☐ |
-| A6-1-T8 | 1에폭 분류 | `examples/digits.py` | load_digits(대체 사유 명시) 또는 MNIST, 1ep ≥80%: he·lr0.1 **79.17% FAIL** → he·lr0.5 **92.50% PASS**, +wd 5ep 97.22% | 10 | T7 | ☐ |
-| A6-1-T9 | 기울기 폭주 표 | 실험 로그 | ‖grad‖ 2→20층: std1.0 1.7e1→6.7e12 vs Xavier 2.2→6.2e3 | 3 | T5 | ☐ |
-| A6-1-T10 | 검증·실험 리포트 | `report/verification.md`, `report/experiments.md` | 요구 4블록에 번호로 대응, 모든 표에 설정+달성률 | 8 | T8 | ☐ |
-| A6-1-T11 | README·리팩·채점 | README | 클린 venv 1커맨드, ALL PASS | 4 | T10 | ☐ |
-| A6-1-T12 | 보너스(Dropout/LeakyReLU/L2) | 실험 추가 | 게이트 통과 후에만. 죽은 ReLU를 실측으로 연결 | 6 | T11 | ☐ |
+| A6-1-T1 | 손유도 노트 | `docs/hand_derivations.md` 수식 표 | **실측**: matmul·softmax·sigmoid·브로드캐스팅·초기화 분산 보존·중앙차분 U-곡선 손유도 완료(기댓값 실수 0.54 교정 수록) | 4 | G1 | ☑ |
+| A6-1-T2 | Tensor 코어 | `src/engine/tensor.py` | **실측**: data/grad/`_backward`/`backward`/`unbroadcast`. 30줄 스모크: dΣ(AB)/dA = [11,15,11,15] 및 다중경로 누적·브로드캐스트 역합산 단위테스트 PASS | 8 | T1 | ☑ |
+| A6-1-T3 | gradcheck 도구 | `src/engine/gradcheck.py` | **실측**: rel.err ≤1e-7 @float64(E4 **1.07e-10**·14모듈 최대 **2.169e-08**), ε 스윕 표(1e-3 **4.693e-07 FAIL**, 1e-4 4.692e-09, 1e-5 **7.278e-11**, 1e-7 2.488e-09, 1e-8 3.225e-08 **PASS**), float32 불가(**3.74e-05**) | 6 | T2 | ☑ |
+| A6-1-T4 | 연산 확장 | +,−,×,÷,matmul,sum,reshape,tanh,relu,sigmoid,softmax | **실측**: 14개 연산·레이어 전수 gradcheck PASS + 의도적 역전파 버그 5종(`test_intentional_bugs.py`) **5/5 탐지 PASS** | 10 | T3 | ☑ |
+| A6-1-T5 | 레이어·초기화 | `src/nn/layers.py`, `src/nn/init.py` | **실측**: Zero/Random/He/Xavier(Glorot √(2/(n_in+n_out)) 및 LeCun √(1/n_in)) 구현·분산 검증 및 파라미터 shape 확인 | 6 | T4 | ☑ |
+| A6-1-T6 | 옵티마이저 | SGD(+모멘텀,+WD), Adam(+편향보정,+WD) | **실측**: XOR(2-8-1) SGD lr0.1 0.5913 / SGD lr0.5 0.1155 / Adam lr0.01 0.4233 / Adam lr0.05 0.0198 / Adam lr0.10 **0.0054** (`reports/xor_init.json`) | 5 | T5 | ☑ |
+| A6-1-T7 | XOR + 초기화 비교 | `examples/xor.py` + 표 | **실측**: Zero: loss 0.6931·acc 0.50·‖dW1‖=0·**0/20 시드**. He h4·lr0.5 **35%** → lr1.0 **75%** → h8 **100%**(평균 L100=0.0236, acc 100%) 달성률(시드 20) | 10 | T6 | ☑ |
+| A6-1-T8 | 1에폭 분류 | `examples/digits.py` | **실측**: load_digits(대체 사유 명시), 1ep ≥80%: zero **10.28% FAIL**, he·lr0.1 **79.17% FAIL** → he·lr0.5 **92.50% PASS**, +wd 5ep **97.22%** | 10 | T7 | ☑ |
+| A6-1-T9 | 기울기 폭주 표 | 실험 로그 (`E9`, `xor_report.md`) | **실측**: ‖grad‖ 2→20층: std1.0 1.7e1→6.7e12(실측 d=16 평균 6.17e1→2.34e12) vs Xavier O(1) 보존(1.54e1→8.51e0) vs 선형 He 2.18e1→6.16e3 | 3 | T5 | ☑ |
+| A6-1-T10 | 검증·실험 리포트 | `reports/gradcheck_report.md`, `reports/experiment_report.md` | **실측**: 요구 4블록 및 G1~G4 게이트에 번호로 대응, 모든 표에 설정+20시드 달성률 명시 (`report/` 미러 포함) | 8 | T8 | ☑ |
+| A6-1-T11 | README·리팩·채점 | `README.md`, `scripts/check_mission.py` | **실측**: `scripts/run_all.py` 1커맨드 재현 · `check_mission.py` 8/8 PASS · `cross_check_readme.py` PASS · `MISSION_STRICT=1 pytest` **17 passed** | 4 | T10 | ☑ |
+| A6-1-T12 | 보너스(Dropout/LeakyReLU/L2) | `examples/digits.py`, `figures/fig3..fig4.png` | **실측**: Tanh/LeakyReLU/ELU/Dropout gradcheck ≤6.91e-9 PASS · Dead ReLU 6.2%→0.0% · Dropout(0.2)+WD(1e-3) 과적합 격차 +1.73%p→**+0.69%p**(Test **98.06%**) | 6 | T11 | ☑ |
 
 ## 4. 위험 · Plan B (studylog 04-plan 의 원본 표를 그대로 옮긴 것)
 
