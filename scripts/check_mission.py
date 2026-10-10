@@ -78,6 +78,10 @@ def _check_gates_hashes() -> list[str]:
                 issues.append(f"{gid} artifact missing: {rel}")
             elif sha256_file(target) != expected_sha:
                 issues.append(f"{gid} artifact SHA256 mismatch: {rel}")
+    exp_sha = data.get("experiment_report_sha256")
+    exp_path = REPORTS_DIR / "experiment_report.md"
+    if not exp_sha or not exp_path.exists() or sha256_file(exp_path) != exp_sha:
+        issues.append("experiment_report.md SHA256 missing or mismatch")
     return issues
 
 
@@ -107,8 +111,9 @@ def main() -> None:
 
     # Stage 4: Intentional backward bug mutation detection
     muts = mutation_detection_suite()
-    muts_ok = all(m["caught"] for m in muts if not str(m["bug_id"]).startswith("REF_"))
-    print(f"[Stage 4] Intentional Bug Mutation Suite (5/5 caught): {'PASS' if muts_ok else 'FAIL'}")
+    bugs = [m for m in muts if not str(m["bug_id"]).startswith("REF_")]
+    muts_ok = len(bugs) >= 6 and all(m["caught"] for m in bugs)
+    print(f"[Stage 4] Intentional Bug Mutation Suite ({sum(m['caught'] for m in bugs)}/{len(bugs)} caught): {'PASS' if muts_ok else 'FAIL'}")
     if not muts_ok:
         failed = True
 
@@ -128,7 +133,7 @@ def main() -> None:
 
     # Stage 7: Figures integrity
     figs = sorted(FIGURES_DIR.glob("*.png"))
-    figs_ok = len(figs) == 4 and all(f.stat().st_size > 20_000 for f in figs)
+    figs_ok = len(figs) == 5 and all(f.stat().st_size > 20_000 for f in figs)
     print(f"[Stage 7] Visual Figures Integrity ({len(figs)} PNGs): {'PASS' if figs_ok else 'FAIL'}")
     if not figs_ok:
         failed = True

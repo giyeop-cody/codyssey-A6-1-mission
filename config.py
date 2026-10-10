@@ -38,9 +38,20 @@ XOR_ZERO_CHECK_EPOCH = 50
 XOR_LONG_EPOCHS = 200
 XOR_LOSS_TARGET = 0.1
 XOR_ACC_TARGET = 0.95
+# 대칭성 분리 실험(2026-10-11 추가): 모든 가중치를 같은 상수로 두면 기울기는 0 이 아니지만
+# 은닉 뉴런이 끝까지 같은 값으로 움직인다(= Zero Init 실패의 '원인'만 떼어 보기).
+SYMMETRY_CONST_VALUE = 0.5
+SYMMETRY_LONG_EPOCHS = 1000
 
 # Digits (MNIST 소형판) 실험 상수 (미션 명세 §4-4: 1 Epoch 정확도 80% 이상)
 DIGITS_TEST_SIZE = 0.2
 DIGITS_BATCH_SIZE = 32
 DIGITS_HIDDEN = 64
 DIGITS_ACC_TARGET = 0.80
+
+# 원본 MNIST 선택 트랙 (examples/mnist.py, 2026-10-11 추가 — G4 판정은 load_digits 유지)
+MNIST_HIDDEN = 128
+MNIST_BATCH_SIZE = 64
+MNIST_LR = 0.1
+MNIST_ACC_TARGET = 0.80
+MNIST_EARLY_ITERS = 200

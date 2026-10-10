@@ -2,7 +2,7 @@
 
 Runs all Digits classification experiments using the custom Tensor autograd engine:
   1. G4 / E7: 1-epoch (45 mini-batches, batch_size=32) test accuracy across initializers
-     (zero, random, he, xavier_fan_in, xavier_glorot) at lr=0.1 vs lr=0.5 (target >= 80%)
+     (zero, random, he, xavier[=spec sqrt(2/(n_in+n_out))], lecun_fan_in[sqrt(1/n_in)]) at lr=0.1 vs lr=0.5 (target >= 80%)
   2. Multi-epoch convergence & L2 Weight Decay + Inverted Dropout regularization ablation
      (Bonus 5-1: Dropout + Weight Decay overfitting mitigation)
   3. Activation function comparison (ReLU, Sigmoid, Tanh, LeakyReLU, ELU) + Dead ReLU audit
@@ -38,6 +38,11 @@ from src.nn.init import initialize_weights
 from src.nn.layers import Dropout, Linear, Softmax, _make_activation
 from src.nn.losses import cross_entropy_loss
 from src.nn.optims import Adam, SGD
+
+
+# 라벨 = src/nn/init.py 키 그대로 (2026-10-11 정정: 이전엔 'xavier' 라벨이 lecun_fan_in 을 가리켰다).
+# 난수 소비 순서는 모델마다 새 rng(seed) 를 만들므로 순서를 바꿔도 결과는 같다.
+INIT_ORDER = ("zero", "random", "he", "xavier", "lecun_fan_in")
 
 
 def load_digits_split() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -159,6 +164,7 @@ def train_digits_model(
         "optimizer": optimizer_name,
         "num_iters": len(iter_losses),
         "first_iter_loss": float(iter_losses[0]),
+        "iter_losses": [float(v) for v in iter_losses],
         "last_iter_loss": float(iter_losses[-1]),
         "epoch_losses": epoch_losses,
         "train_loss": train_loss,
@@ -181,15 +187,15 @@ def run_digits_experiments() -> Dict[str, object]:
 
     # 1. E7 1-Epoch comparison across initializers at lr=0.1 and lr=0.5
     e7_lr01: Dict[str, Dict[str, object]] = {}
-    for init_m in ("zero", "random", "he", "xavier_fan_in", "xavier"):
-        label = "xavier" if init_m == "xavier_fan_in" else ("xavier_glorot" if init_m == "xavier" else init_m)
+    for init_m in INIT_ORDER:
+        label = init_m
         res = train_digits_model(X_tr, X_te, Y_tr, Y_te, init_method=init_m, lr=0.1, epochs=1)
         res["label"] = label
         e7_lr01[label] = res
 
     e7_lr05: Dict[str, Dict[str, object]] = {}
-    for init_m in ("zero", "random", "he", "xavier_fan_in", "xavier"):
-        label = "xavier" if init_m == "xavier_fan_in" else ("xavier_glorot" if init_m == "xavier" else init_m)
+    for init_m in INIT_ORDER:
+        label = init_m
         res = train_digits_model(X_tr, X_te, Y_tr, Y_te, init_method=init_m, lr=0.5, epochs=1)
         res["label"] = label
         e7_lr05[label] = res
@@ -310,11 +316,13 @@ def _write_digits_markdown(path: pathlib.Path, payload: Dict[str, object]) -> No
         "",
         "## 2. Gate G4: 1-Epoch Test Accuracy by Initialization & Learning Rate (E7)",
         "",
+        "Init definitions: `zero` W=0 · `random` N(0, 1) · `he` N(0, sqrt(2/n_in)) · `xavier` N(0, sqrt(2/(n_in+n_out))) (mission spec) · `lecun_fan_in` N(0, sqrt(1/n_in)) (reference only). Loss = exact log-sum-exp cross-entropy of the mini-batch.",
+        "",
         "| Initialization | `lr=0.1` Loss (`iter 1 -> 45`) | `lr=0.1` Test Acc | `lr=0.1` Status | `lr=0.5` Loss (`iter 1 -> 45`) | `lr=0.5` Test Acc | `lr=0.5` Status |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
 
-    for key in ("zero", "random", "he", "xavier", "xavier_glorot"):
+    for key in INIT_ORDER:
         r1 = lr01[key]
         r5 = lr05[key]
         s1 = "PASS" if r1["passes_80pct"] else "FAIL (<80%)"

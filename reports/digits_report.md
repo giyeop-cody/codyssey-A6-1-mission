@@ -10,13 +10,15 @@
 
 ## 2. Gate G4: 1-Epoch Test Accuracy by Initialization & Learning Rate (E7)
 
+Init definitions: `zero` W=0 · `random` N(0, 1) · `he` N(0, sqrt(2/n_in)) · `xavier` N(0, sqrt(2/(n_in+n_out))) (mission spec) · `lecun_fan_in` N(0, sqrt(1/n_in)) (reference only). Loss = exact log-sum-exp cross-entropy of the mini-batch.
+
 | Initialization | `lr=0.1` Loss (`iter 1 -> 45`) | `lr=0.1` Test Acc | `lr=0.1` Status | `lr=0.5` Loss (`iter 1 -> 45`) | `lr=0.5` Test Acc | `lr=0.5` Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | `zero` | `2.3026 -> 2.3045` | `10.28%` | FAIL (<80%) | `2.3026 -> 2.3092` | `10.28%` | FAIL (<80%) |
-| `random` | `21.1292 -> 1.7339` | `78.33%` | FAIL (<80%) | `21.1292 -> 0.2662` | `85.28%` | **PASS** |
+| `random` | `29.3696 -> 1.7339` | `78.33%` | FAIL (<80%) | `29.3696 -> 0.2662` | `85.28%` | **PASS** |
 | `he` | `2.4119 -> 1.1119` | `79.17%` | FAIL (<80%) | `2.4119 -> 0.3484` | `92.50%` | **PASS** |
-| `xavier` | `2.3042 -> 1.4550` | `73.06%` | FAIL (<80%) | `2.3042 -> 0.4000` | `91.39%` | **PASS** |
-| `xavier_glorot` | `2.3274 -> 1.2848` | `77.50%` | FAIL (<80%) | `2.3274 -> 0.3877` | `91.94%` | **PASS** |
+| `xavier` | `2.3274 -> 1.2848` | `77.50%` | FAIL (<80%) | `2.3274 -> 0.3877` | `91.94%` | **PASS** |
+| `lecun_fan_in` | `2.3042 -> 1.4550` | `73.06%` | FAIL (<80%) | `2.3042 -> 0.4000` | `91.39%` | **PASS** |
 
 - **Why `he (lr=0.1)` stops at `79.17%` while `he (lr=0.5)` reaches `92.50%`**: 1 epoch on `1,437` samples with `batch_size=32` is only `45` gradient steps. At `lr=0.1`, cumulative parameter travel is insufficient to cross `80%` within 45 steps (`79.17%`), whereas `lr=0.5` reaches **`92.50%`** in 1 epoch and **`97.22%`** in 5 epochs with `weight_decay=1e-3` (`loss 2.412 -> 0.119`).
 

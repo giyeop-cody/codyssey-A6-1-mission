@@ -2,7 +2,8 @@
 
 Runs all XOR experiments using the custom Tensor autograd engine and neural network layers:
   1. G2: Zero initialization 50-epoch & 200-epoch symmetry failure proof (20 seeds)
-  2. E2: Initialization comparison (zero, random, he, xavier_fan_in, xavier_glorot)
+  2. E2: Initialization comparison (zero, random, he, xavier[=spec], lecun_fan_in)
+  2b. G2 cause isolation: constant init (nonzero gradients, but hidden units stay identical)
   3. G3 / E3: 20-seed 100-epoch XOR convergence rate (Loss < 0.1, Acc >= 95%) across
      architectures (h=4, 8, 16), initializers, learning rates, and bonus activations
   4. E5: SGD vs Adam optimizer comparison on 2-8-1 XOR
@@ -30,6 +31,8 @@ from config import (
     XOR_ACC_TARGET,
     XOR_EPOCHS,
     XOR_LONG_EPOCHS,
+    SYMMETRY_CONST_VALUE,
+    SYMMETRY_LONG_EPOCHS,
     XOR_LOSS_TARGET,
     XOR_ZERO_CHECK_EPOCH,
 )
@@ -136,6 +139,59 @@ def train_xor_single(
     }
 
 
+def symmetry_isolation_run(
+    act_name: str,
+    hidden: int = 8,
+    lr: float = 1.0,
+    epochs: int = SYMMETRY_LONG_EPOCHS,
+    const: float = SYMMETRY_CONST_VALUE,
+) -> Dict[str, object]:
+    """G2 원인 분리: 모든 가중치를 같은 상수로 두고(편향 0) 학습한다.
+
+    Zero Init 실험만으로는 '기울기가 0 이라 멈춘 것'과 '대칭이라 멈춘 것'이 구분되지 않는다
+    (XOR 에서는 W2=0 → δ1=0, ReLU'(0)=0, 라벨 2:2 균형 → ∇b2=0 이 겹친다).
+    상수 초기화는 기울기가 0 이 아니어서 손실은 줄지만, 모든 은닉 뉴런이 같은 입력 가중치·같은 출력
+    가중치를 가지므로 매 스텝 **같은 기울기**를 받아 끝까지 같은 값으로 남는다
+    → 은닉 폭 h 가 실질적으로 1 이 되어 XOR 을 풀 수 없다. 이것이 '대칭성 문제'의 본체다.
+    """
+    w1 = Tensor(np.full((2, hidden), const, dtype=np.float64), requires_grad=True)
+    b1 = Tensor(np.zeros((hidden,), dtype=np.float64), requires_grad=True)
+    w2 = Tensor(np.full((hidden, 1), const, dtype=np.float64), requires_grad=True)
+    b2 = Tensor(np.zeros((1,), dtype=np.float64), requires_grad=True)
+    act = _make_activation(act_name)
+    opt = SGD([w1, b1, w2, b2], lr=lr)
+    x_t = Tensor(X_XOR, requires_grad=False)
+    losses: List[float] = []
+    grad_norms: List[float] = []
+    col_diffs: List[float] = []
+    for _ in range(epochs):
+        opt.zero_grad()
+        loss = bce_loss((act(x_t.matmul(w1) + b1).matmul(w2) + b2).sigmoid(), Y_XOR)
+        loss.backward()
+        grad_norms.append(float(np.linalg.norm(w1.grad)))
+        opt.step()
+        col_diffs.append(float(np.max(np.abs(w1.data - w1.data[:, :1]))))
+        losses.append(float(loss.data))
+    probs = (act(x_t.matmul(w1) + b1).matmul(w2) + b2).sigmoid().data
+    acc = float(np.mean((probs > 0.5).astype(np.float64) == Y_XOR))
+    return {
+        "init": f"constant({const})",
+        "act": act_name,
+        "hidden": hidden,
+        "lr": lr,
+        "epochs": epochs,
+        "loss_0": losses[0],
+        "loss_50": losses[min(XOR_ZERO_CHECK_EPOCH - 1, epochs - 1)],
+        "loss_100": losses[min(XOR_EPOCHS - 1, epochs - 1)],
+        "loss_end": losses[-1],
+        "min_grad_norm_w1": float(min(grad_norms)),
+        "max_w1_col_symmetry_diff": float(max(col_diffs)),
+        "max_w2_row_symmetry_diff": float(np.max(np.abs(w2.data - w2.data[0]))),
+        "acc": acc,
+        "preds": [float(v) for v in probs.ravel()],
+    }
+
+
 def evaluate_20_seeds(
     init_method: str,
     act_name: str,
@@ -233,10 +289,11 @@ def run_xor_experiments() -> Dict[str, object]:
     ensure_dirs(REPORTS_DIR)
 
     # 1. E2 single-seed table (200 epochs, lr=0.5, 2-4-1)
-    # Protocol A: studylog probe_a6_1.py E2 exact reproduction (shared_layer_seed=True, xavier_fan_in)
+    # Protocol A: studylog probe_a6_1.py E2 exact reproduction (shared_layer_seed=True).
+    # probe 는 lecun_fan_in(√(1/n_in)) 을 'xavier' 라 불렀다 → 라벨을 실제 식 이름으로 정정(2026-10-11).
     e2_probe_rows: List[Dict[str, object]] = []
-    for iname in ("zero", "random", "he", "xavier_fan_in"):
-        label = "xavier" if iname == "xavier_fan_in" else iname
+    for iname in ("zero", "random", "he", "lecun_fan_in"):
+        label = iname
         for act in ("sigmoid", "tanh"):
             res = train_xor_single(
                 init_method=iname,
@@ -252,7 +309,7 @@ def run_xor_experiments() -> Dict[str, object]:
 
     # Protocol B: Independent layer RNG draws + spec Glorot Xavier sqrt(2/(n_in+n_out))
     e2_independent_rows: List[Dict[str, object]] = []
-    for iname in ("zero", "random", "he", "xavier", "xavier_fan_in"):
+    for iname in ("zero", "random", "he", "xavier", "lecun_fan_in"):
         for act in ("sigmoid", "tanh", "relu"):
             res = train_xor_single(
                 init_method=iname,
@@ -267,13 +324,13 @@ def run_xor_experiments() -> Dict[str, object]:
 
     # 2. G3 / E3 20-seed 100-epoch table (matching studylog E3 + Glorot Xavier + Bonus Activations)
     e3_configs = [
-        ("he+relu h4 lr0.5 (미션 최소 사양)", dict(init_method="he", act_name="relu", hidden=4, lr=0.5, bias_init=0.0)),
+        ("he+relu h4 lr0.5 (소형 설정)", dict(init_method="he", act_name="relu", hidden=4, lr=0.5, bias_init=0.0)),
         ("he+relu h4 lr1.0", dict(init_method="he", act_name="relu", hidden=4, lr=1.0, bias_init=0.0)),
         ("he+relu h8 lr1.0", dict(init_method="he", act_name="relu", hidden=8, lr=1.0, bias_init=0.0)),
         ("he+relu h16 lr1.0", dict(init_method="he", act_name="relu", hidden=16, lr=1.0, bias_init=0.0)),
         ("he+tanh h8 lr1.0", dict(init_method="he", act_name="tanh", hidden=8, lr=1.0, bias_init=0.0)),
-        ("xavier+tanh h8 lr1.0", dict(init_method="xavier_fan_in", act_name="tanh", hidden=8, lr=1.0, bias_init=0.0)),
-        ("xavier_glorot+tanh h8 lr1.0", dict(init_method="xavier", act_name="tanh", hidden=8, lr=1.0, bias_init=0.0)),
+        ("xavier+tanh h8 lr1.0", dict(init_method="xavier", act_name="tanh", hidden=8, lr=1.0, bias_init=0.0)),
+        ("lecun_fan_in+tanh h8 lr1.0", dict(init_method="lecun_fan_in", act_name="tanh", hidden=8, lr=1.0, bias_init=0.0)),
         ("he+relu h8 lr1.0 bias=0.5", dict(init_method="he", act_name="relu", hidden=8, lr=1.0, bias_init=0.5)),
         ("zero+relu h8 lr1.0 (실패 재현)", dict(init_method="zero", act_name="relu", hidden=8, lr=1.0, bias_init=0.0)),
         ("random+relu h8 lr1.0", dict(init_method="random", act_name="relu", hidden=8, lr=1.0, bias_init=0.0)),
@@ -299,12 +356,12 @@ def run_xor_experiments() -> Dict[str, object]:
         "zero_relu_h8": e3_table["zero+relu h8 lr1.0 (실패 재현)"],
         "random_relu_h8": e3_table["random+relu h8 lr1.0"],
         "xavier_relu_h8": evaluate_20_seeds("xavier", "relu", hidden=8, lr=1.0, epochs=XOR_EPOCHS),
-        "xavier_fan_in_relu_h8": evaluate_20_seeds("xavier_fan_in", "relu", hidden=8, lr=1.0, epochs=XOR_EPOCHS),
+        "lecun_fan_in_relu_h8": evaluate_20_seeds("lecun_fan_in", "relu", hidden=8, lr=1.0, epochs=XOR_EPOCHS),
         "he_relu_h8": e3_table["he+relu h8 lr1.0"],
         "zero_tanh_h8": evaluate_20_seeds("zero", "tanh", hidden=8, lr=1.0, epochs=XOR_EPOCHS),
         "random_tanh_h8": evaluate_20_seeds("random", "tanh", hidden=8, lr=1.0, epochs=XOR_EPOCHS),
-        "xavier_tanh_h8": e3_table["xavier_glorot+tanh h8 lr1.0"],
-        "xavier_fan_in_tanh_h8": e3_table["xavier+tanh h8 lr1.0"],
+        "xavier_tanh_h8": e3_table["xavier+tanh h8 lr1.0"],
+        "lecun_fan_in_tanh_h8": e3_table["lecun_fan_in+tanh h8 lr1.0"],
         "he_tanh_h8": e3_table["he+tanh h8 lr1.0"],
     }
 
@@ -333,6 +390,9 @@ def run_xor_experiments() -> Dict[str, object]:
     # 6. T9 Deep linear gradient norm audit (L=2, 5, 10, 20)
     deep_grad_audit = deep_linear_gradient_audit()
 
+    # 7. G2 cause isolation: constant init (symmetry without zero gradients), 1000 epochs
+    symmetry_rows = [symmetry_isolation_run(act) for act in ("tanh", "sigmoid", "relu")]
+
     payload: Dict[str, object] = {
         "g2_zero_symmetry": {
             "zero_relu_h8": zero_g2,
@@ -352,13 +412,21 @@ def run_xor_experiments() -> Dict[str, object]:
             ),
         },
         "g3_he_xor_convergence": {
-            "min_spec_h4_lr05": e3_table["he+relu h4 lr0.5 (미션 최소 사양)"],
+            "small_h4_lr05": e3_table["he+relu h4 lr0.5 (소형 설정)"],
             "h4_lr10": e3_table["he+relu h4 lr1.0"],
             "h8_lr10": e3_table["he+relu h8 lr1.0"],
             "passed": bool(
                 e3_table["he+relu h8 lr1.0"]["loss_lt_0_1_rate_pct"] == 100.0
                 and e3_table["he+relu h8 lr1.0"]["mean_loss_end"] < XOR_LOSS_TARGET
                 and e3_table["he+relu h8 lr1.0"]["mean_acc_pct"] >= XOR_ACC_TARGET * 100.0
+            ),
+        },
+        "g2_symmetry_isolation": {
+            "rows": symmetry_rows,
+            "passed": bool(
+                all(r["max_w1_col_symmetry_diff"] == 0.0 for r in symmetry_rows)
+                and all(r["min_grad_norm_w1"] > 0.0 for r in symmetry_rows if r["act"] != "relu")
+                and all(r["loss_end"] > XOR_LOSS_TARGET for r in symmetry_rows)
             ),
         },
         "e2_probe_reproduction": e2_probe_rows,
@@ -385,7 +453,9 @@ def _write_xor_markdown(path: pathlib.Path, payload: Dict[str, object]) -> None:
         "",
         "## 1. Gate G2: Zero Initialization Symmetry Failure (50 Epochs & 100 Epochs)",
         "",
-        "When $W_1 = 0, b_1 = 0, W_2 = 0, b_2 = 0$, every hidden neuron computes $z_1 = 0$ and receives $\\delta_1 = \\delta_2 W_2^\\top \\odot \\sigma'(0) = 0$, so $\\nabla_{W_1} L = X^\\top \\delta_1 = 0$ identically at every epoch.",
+        "When $W_1 = 0, b_1 = 0, W_2 = 0, b_2 = 0$, every hidden neuron computes $z_1 = 0$ and receives $\\delta_1 = \\delta_2 W_2^\\top \\odot \\phi'(z_1) = 0$ (because $W_2 = 0$; for ReLU also $\\phi'(0) = 0$), so $\\nabla_{W_1} L = X^\\top \\delta_1 = 0$. The output layer also stays put: $\\nabla_{W_2} L = h^\\top \\delta_2$ and $\\nabla_{b_2} L = \\sum_i (\\hat y_i - y_i) = 4 \\cdot 0.5 - 2 = 0$ because XOR labels are balanced 2:2. Hence the loss is frozen at $\\ln 2$.",
+        "",
+        "Zero gradients are the *mechanism* on XOR; the *root cause* the mission asks about is **symmetry**. Section 1-b isolates it.",
         "",
         "| Configuration | `L@0` | `L@50` | `L@100` | Accuracy | `max ‖dW1‖` | `max col diff(W1)` | Converged (`<0.1`) |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -393,7 +463,22 @@ def _write_xor_markdown(path: pathlib.Path, payload: Dict[str, object]) -> None:
         f"| `zero+sigmoid h4 lr0.5` | `{g2['zero_sigmoid_h4']['mean_loss_0']:.4f}` | `{g2['zero_sigmoid_h4']['mean_loss_50']:.4f}` | `{g2['zero_sigmoid_h4']['mean_loss_end']:.4f}` | `{g2['zero_sigmoid_h4']['mean_acc_pct']:.1f}%` | `{g2['zero_sigmoid_h4']['max_grad_norm_w1_end']:.2e}` | `{g2['zero_sigmoid_h4']['max_w1_col_symmetry_diff']:.2e}` | `0 / 20 (0%)` |",
         f"| `zero+tanh h4 lr0.5` | `{g2['zero_tanh_h4']['mean_loss_0']:.4f}` | `{g2['zero_tanh_h4']['mean_loss_50']:.4f}` | `{g2['zero_tanh_h4']['mean_loss_end']:.4f}` | `{g2['zero_tanh_h4']['mean_acc_pct']:.1f}%` | `{g2['zero_tanh_h4']['max_grad_norm_w1_end']:.2e}` | `{g2['zero_tanh_h4']['max_w1_col_symmetry_diff']:.2e}` | `0 / 20 (0%)` |",
         "",
+        "## 1-b. Symmetry Isolation: Constant Init (all weights = c, biases = 0), `2 -> 8 -> 1`, `lr=1.0`",
+        "",
+        "Every hidden unit starts with identical incoming and outgoing weights, so each receives the *same* gradient at every step and they move in lockstep. With `tanh`/`sigmoid` the gradients are **not** zero for all 1000 epochs (min `‖dW1‖ > 0`) and the loss does decrease, yet `max col diff(W1)` stays exactly `0` for the whole run: the 8-unit layer behaves like a single unit, which cannot represent XOR (best it can do is 3/4 correct). With `relu` the identical units also die together. So unlike the zero-init table above, the failure here is not 'no gradient' but 'identical gradients'. This is the symmetry problem in its pure form; random/He initialization breaks it by giving each unit a different starting point.",
+        "",
+        "| Init | Hidden act | `L@0` | `L@50` | `L@100` | `L@end` (epochs) | min `‖dW1‖` | max col diff(W1) | Accuracy | Final outputs `p(x)` |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in payload["g2_symmetry_isolation"]["rows"]:
+        lines.append(
+            f"| `{r['init']}` | `{r['act']}` | `{r['loss_0']:.4f}` | `{r['loss_50']:.4f}` | `{r['loss_100']:.4f}` | `{r['loss_end']:.4f}` (`{r['epochs']}`) | `{r['min_grad_norm_w1']:.2e}` | `{r['max_w1_col_symmetry_diff']:.2e}` | `{r['acc']:.2f}` | `{', '.join(f'{v:.3f}' for v in r['preds'])}` |"
+        )
+    lines += [
+        "",
         "## 2. Gate G3: 20-Seed XOR 100-Epoch Convergence Table (`Loss < 0.1` & `Acc >= 95%`)",
+        "",
+        "Architecture/learning rate are **not** fixed by the mission text; every configuration below is reported with its own 20-seed success rate (`h4 lr0.5` is just the smallest setting tried, not a mission requirement).",
         "",
         "| Configuration | `Loss < 0.1` Rate (20 Seeds) | `Acc >= 95%` Rate | Mean `L@50` | Mean `L@100` | Mean Accuracy |",
         "| --- | --- | --- | --- | --- | --- |",
@@ -404,6 +489,23 @@ def _write_xor_markdown(path: pathlib.Path, payload: Dict[str, object]) -> None:
             f"| `{label}` | `{row['loss_lt_0_1_rate_pct']:.0f}%` (`{row['loss_lt_0_1_count']}/20`) | `{row['acc_ge_95_rate_pct']:.0f}%` | `{row['mean_loss_50']:.4f}` | `{row['mean_loss_end']:.4f}` | `{row['mean_acc_pct']:.1f}%` |"
         )
 
+    lines.extend(
+        [
+            "",
+            "## 2-b. Required Comparison: Zero vs Random vs He (identical `2 -> 8 -> 1` ReLU, SGD `lr=1.0`, 20 seeds)",
+            "",
+            "| Init | Mean `L@1` | Mean `L@10` | Mean `L@50` | Mean `L@100` | Epochs to mean `L < 0.1` | `Loss < 0.1` Rate | Mean Accuracy |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    four = payload["four_init_comparison"]
+    for key, name in (("zero_relu_h8", "zero"), ("random_relu_h8", "random N(0,1)"), ("he_relu_h8", "he N(0,sqrt(2/n_in))")):
+        r = four[key]
+        c = r["mean_curve"]
+        hit = next((i + 1 for i, v in enumerate(c) if v < XOR_LOSS_TARGET), None)
+        lines.append(
+            f"| `{name}` | `{c[0]:.4f}` | `{c[9]:.4f}` | `{c[49]:.4f}` | `{c[99]:.4f}` | `{hit if hit is not None else 'never (100 ep)'}` | `{r['loss_lt_0_1_rate_pct']:.0f}%` | `{r['mean_acc_pct']:.1f}%` |"
+        )
     lines.extend(
         [
             "",
@@ -418,7 +520,11 @@ def _write_xor_markdown(path: pathlib.Path, payload: Dict[str, object]) -> None:
         verdict = (
             "Zero symmetry failure"
             if row["init_label"] == "zero"
-            else ("Converged (<0.1)" if row["loss_end"] < 0.1 else "Slow / Vanishing")
+            else (
+                "Converged (<0.1)"
+                if row["loss_end"] < 0.1
+                else ("Separated (acc 100%), loss >= 0.1" if row["acc"] >= 1.0 else "Not separated in 200 ep")
+            )
         )
         lines.append(
             f"| `{row['init_label']}` | `{row['act']}` | `{row['loss_0']:.4f}` | `{row['loss_50']:.4f}` | `{row['loss_end']:.4f}` | `{row['acc']:.2f}` | {verdict} |"

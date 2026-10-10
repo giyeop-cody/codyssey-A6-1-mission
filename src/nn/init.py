@@ -7,7 +7,12 @@
   - Xavier Initialization : N(0, √(2/(n_in+n_out)))에서 샘플링 (Sigmoid/Tanh용)
 
 비교·검증용 변형 (스터디로그 probe_a6_1.py 재현용):
-  - xavier_fan_in         : N(0, √(1/n_in)) (LeCun normal — probe 에서 'xavier' 라벨로 사용했던 식)
+  - lecun_fan_in          : N(0, √(1/n_in)) (LeCun normal — probe 에서 'xavier' 라벨로 잘못 부르던 식)
+                            별칭 'lecun', 'xavier_fan_in'(하위 호환)
+
+라벨 규칙(2026-10-11 정정): 리포트·그림·README 에서 'xavier' 는 **항상 원문 정의**
+√(2/(n_in+n_out)) 만 가리킨다. 이전에는 리포트에서 'xavier' 가 √(1/n_in) 을,
+'xavier_glorot' 가 원문 정의를 가리켜 이 모듈의 키와 정반대였다.
 """
 from __future__ import annotations
 
@@ -20,7 +25,7 @@ INIT_SPECS: dict[str, str] = {
     "random": "W ~ N(0, 1^2) (표준정규분포)",
     "he": "W ~ N(0, (sqrt(2 / n_in))^2) (ReLU용, 미션 원문 L72)",
     "xavier": "W ~ N(0, (sqrt(2 / (n_in + n_out)))^2) (Sigmoid/Tanh용, 미션 원문 L73)",
-    "xavier_fan_in": "W ~ N(0, (sqrt(1 / n_in))^2) (LeCun normal, 스터디로그 probe 비교용)",
+    "lecun_fan_in": "W ~ N(0, (sqrt(1 / n_in))^2) (LeCun normal, 스터디로그 probe 비교용 — 원문 Xavier 아님)",
 }
 
 
@@ -35,7 +40,7 @@ def init_std(method: str, n_in: int, n_out: int) -> float:
         return float(np.sqrt(2.0 / n_in))
     if key in ("xavier", "glorot"):
         return float(np.sqrt(2.0 / (n_in + n_out)))
-    if key in ("xavier_fan_in", "lecun"):
+    if key in ("lecun_fan_in", "lecun", "xavier_fan_in"):
         return float(np.sqrt(1.0 / n_in))
     raise ValueError(f"지원하지 않는 초기화 방식: {method!r} (허용: {sorted(INIT_SPECS)})")
 

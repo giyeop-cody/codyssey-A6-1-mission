@@ -8,5 +8,7 @@
   "xor_he_h8_lr10_mean_loss": 0.023558288064498032,
   "digits_he_lr01_acc_pct": 79.17,
   "digits_he_lr05_acc_pct": 92.5,
-  "digits_he_5ep_wd_acc_pct": 97.22
+  "digits_he_5ep_wd_acc_pct": 97.22,
+  "gradcheck_num_modules": 15,
+  "mnist_he_1ep_acc_pct": 93.76
 }

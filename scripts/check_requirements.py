@@ -51,6 +51,7 @@ def check_all_requirements() -> Tuple[bool, List[Dict[str, object]]]:
         "gradient_check.py",
         "examples/xor.py",
         "examples/digits.py",
+        "examples/mnist.py",
     ]
     missing = [f for f in req_files if not (ROOT / f).exists()]
     _add("D1", "미니 딥러닝 프레임워크 소스코드 구조", len(missing) == 0, f"missing={missing}")
@@ -70,6 +71,12 @@ def check_all_requirements() -> Tuple[bool, List[Dict[str, object]]]:
     )
     _add("R4.1", "Tensor 클래스(data, grad, _backward, backward) 및 브로드캐스팅 역전파", has_attrs, f"t_a.grad={t_a.grad.shape}, t_b.grad={t_b.grad.shape}")
 
+    # Requirement 4-1 (사칙연산 + MatMul 전부가 gradcheck 대상인가 — 2026-10-11 F1)
+    gc_suite = json.loads((REPORTS_DIR / "gradcheck.json").read_text(encoding="utf-8"))["layer_suite"]
+    ops_ok = all(k in gc_suite and gc_suite[k]["passed"] for k in ("BroadcastAddMulSub", "Division", "MatMul"))
+    _add("R4.1b", "사칙연산(+,-,*,/)·MatMul 역전파가 각각 gradcheck 통과", ops_ok,
+         f"Division={gc_suite.get('Division', {}).get('max_rel_error', float('nan')):.2e}")
+
     # Requirement 4-2 & Deliverable 2: Numerical Gradient Checking <= 1e-7
     gc = json.loads((REPORTS_DIR / "gradcheck.json").read_text(encoding="utf-8"))
     _add(
@@ -78,6 +85,13 @@ def check_all_requirements() -> Tuple[bool, List[Dict[str, object]]]:
         bool(gc["all_layers_passed"] and gc["max_rel_error"] <= GRADCHECK_TOL),
         f"max_rel_error={gc['max_rel_error']:.3e}",
     )
+
+    # Deliverable 2: verification report = script execution log (rubric names verification_report.md)
+    vr = REPORTS_DIR / "verification_report.md"
+    vr_txt = vr.read_text(encoding="utf-8") if vr.exists() else ""
+    _add("D2", "검증 리포트 verification_report.md (gradient_check.py 실행 로그 원문 포함)",
+         "```text" in vr_txt and "Overall max relative error" in vr_txt and "FAIL]" not in vr_txt,
+         f"exists={vr.exists()}")
 
     # Requirement 4-3: Weight initializations (Zero, Random, He, Xavier) & Layers
     w_z = initialize_weights(4, 3, "zero")
@@ -105,7 +119,7 @@ def check_all_requirements() -> Tuple[bool, List[Dict[str, object]]]:
     )
     _add(
         "R4.4_G3",
-        "He Initialization XOR 100 Epoch 내 Loss < 0.1 및 정확도 >= 95% 달성",
+        "He Initialization XOR 100 Epoch 내 Loss < 0.1 (또는 정확도 >= 95%) 달성",
         bool(xor_data["g3_he_xor_convergence"]["passed"]),
         f"h8 lr1.0 rate={xor_data['e3_20seed_table']['he+relu h8 lr1.0']['loss_lt_0_1_rate_pct']:.0f}%, mean_L100={xor_data['e3_20seed_table']['he+relu h8 lr1.0']['mean_loss_end']:.4f}",
     )
@@ -115,6 +129,30 @@ def check_all_requirements() -> Tuple[bool, List[Dict[str, object]]]:
         bool(dig_data["g4_summary"]["passed"]),
         f"he lr=0.5 1-epoch test_acc={dig_data['g4_summary']['he_lr05_acc_pct']:.2f}%",
     )
+
+    # Deliverable 3: Experiment report embeds the Zero/Random/He comparison graph + analysis
+    er = REPORTS_DIR / "experiment_report.md"
+    er_txt = er.read_text(encoding="utf-8") if er.exists() else ""
+    fig5 = FIGURES_DIR / "fig5_init_comparison_zero_random_he.png"
+    _add("D3a", "실험 리포트에 Zero/Random/He Loss 비교 그래프 임베드 + 분석",
+         fig5.exists() and "fig5_init_comparison_zero_random_he.png" in er_txt and "## 4. Analysis" in er_txt
+         and all(f"`{k}`" in er_txt for k in ("zero", "random", "he")),
+         f"fig5={fig5.exists()}")
+
+    # Deliverable 4 + rubric Q1: README 설치·실행·재현(Seed)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    _add("D4", "README 에 설치·실행·재현 방법(Seed) 명시",
+         "pip install -r requirements.txt" in readme and "python3 gradient_check.py" in readme and "Seed" in readme and "config.py" in readme,
+         "install/run/seed sections")
+
+    # Deliverable 5 (optional track): original MNIST 1 epoch >= 80%
+    mn = REPORTS_DIR / "mnist_metrics.json"
+    if mn.exists():
+        mnd = json.loads(mn.read_text(encoding="utf-8"))
+        _add("D5", "원본 MNIST 1 Epoch >= 80% (선택 트랙)", bool(mnd["summary"]["passed"]),
+             f"he 1ep={mnd['summary']['he_1ep_acc_pct']:.2f}%")
+    else:
+        _add("D5", "원본 MNIST 1 Epoch >= 80% (선택 트랙)", True, "not run (offline) — G4 uses load_digits")
 
     # Deliverable 3: Figures in figures/
     figs = list(FIGURES_DIR.glob("*.png"))

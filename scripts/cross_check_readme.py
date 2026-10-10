@@ -39,8 +39,8 @@ def verify_readme_and_reports() -> Tuple[bool, List[str]]:
         f"{xor_init['g2_zero_symmetry']['loss_at_50']:.4f}",
         "0/20",
         # G3 tokens
-        f"{e3['he+relu h4 lr0.5 (미션 최소 사양)']['loss_lt_0_1_rate_pct']:.0f}%",
-        f"{e3['he+relu h4 lr0.5 (미션 최소 사양)']['mean_loss_end']:.4f}",
+        f"{e3['he+relu h4 lr0.5 (소형 설정)']['loss_lt_0_1_rate_pct']:.0f}%",
+        f"{e3['he+relu h4 lr0.5 (소형 설정)']['mean_loss_end']:.4f}",
         f"{e3['he+relu h4 lr1.0']['loss_lt_0_1_rate_pct']:.0f}%",
         f"{e3['he+relu h8 lr1.0']['loss_lt_0_1_rate_pct']:.0f}%",
         f"{e3['he+relu h8 lr1.0']['mean_loss_end']:.4f}",
@@ -49,12 +49,41 @@ def verify_readme_and_reports() -> Tuple[bool, List[str]]:
         f"{g4['he_lr01_acc_pct']:.2f}%",
         f"{g4['he_lr05_acc_pct']:.2f}%",
         f"{g4['he_5ep_wd_acc_pct']:.2f}%",
+        # G1 per-module tokens (15 modules incl. Division)
+        *[f"`{name}` `{res['max_rel_error']:.3e}`" for name, res in gradcheck["layer_suite"].items()],
+        f"{len(gradcheck['layer_suite'])}개 모듈",
+        # init comparison (deliverable 3) + spec-xavier vs lecun_fan_in relabel
+        f"{e3['xavier+tanh h8 lr1.0']['mean_loss_end']:.4f}",
+        f"{e3['lecun_fan_in+tanh h8 lr1.0']['mean_loss_end']:.4f}",
+        f"{e3['random+relu h8 lr1.0']['mean_loss_end']:.4f}",
+        f"`{digits['e7_1epoch_lr01']['random']['first_iter_loss']:.4f}",
+        f"{digits['e7_1epoch_lr01']['xavier']['test_acc_pct']:.2f}%",
+        f"{digits['e7_1epoch_lr01']['lecun_fan_in']['test_acc_pct']:.2f}%",
+        f"{xor_init['g2_symmetry_isolation']['rows'][0]['min_grad_norm_w1']:.2e}",
+        f"{xor_init['g2_symmetry_isolation']['rows'][0]['loss_end']:.4f}",
+        # reproduction section required by evaluation rubric Q1
+        "재현 방법 (Seed 설정)",
+        "DEFAULT_SEED",
+        "reports/verification_report.md",
+        "reports/experiment_report.md",
         # Links block
         "<!-- codyssey-links:start -->",
         "<!-- codyssey-links:end -->",
     ]
 
+    mnist_path = REPORTS_DIR / "mnist_metrics.json"
+    if mnist_path.exists():
+        mn = json.loads(mnist_path.read_text(encoding="utf-8"))
+        for init in ("zero", "random", "he"):
+            expected_tokens.append(f"{mn['runs'][init]['test_acc_pct']:.2f}%")
+        expected_tokens.append(f"{mn['runs']['random']['first_iter_loss']:.4f}")
+
+    stale = ["미션 최소 사양", "xavier_glorot", "21.1292", "14개"]
+
     errors: List[str] = []
+    for tok in stale:
+        if tok in readme:
+            errors.append(f"Stale token still in README.md: {tok!r}")
     for tok in expected_tokens:
         if tok not in readme:
             errors.append(f"Missing expected metric token in README.md: {tok!r}")

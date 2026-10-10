@@ -29,7 +29,8 @@ def test_01_G1_gradcheck_상대오차_1e_7_floa():
     assert sweep["1e-05"] <= 1e-7
     assert gc["dtype_comparison"]["float64_best_rel_error"] <= 1e-7
     assert gc["dtype_comparison"]["float32_best_rel_error"] > 1e-7
-    assert rec["metric"]["all_14_modules_passed"] is True
+    assert rec["metric"]["all_modules_passed"] is True
+    assert rec["metric"]["num_modules"] == 15
 
 
 @needs("reports/xor_init.json", "figures/fig2_xor_init_comparison.png")
@@ -42,6 +43,13 @@ def test_02_G2_Zero_init_50에폭_실패_원인_대칭():
     assert g2["passed"] is True
     assert abs(g2["loss_at_50"] - 0.69314718) < 1e-4
     assert g2["acc_pct"] == 50.0
+    # 원인 분리(2026-10-11): 상수 초기화는 기울기가 0이 아닌데도 은닉 열이 끝까지 같다 → 원인은 '0'이 아니라 '대칭'
+    sym = xor_data["g2_symmetry_isolation"]
+    assert sym["passed"] is True
+    tanh_row = [r for r in sym["rows"] if r["act"] == "tanh"][0]
+    assert tanh_row["min_grad_norm_w1"] > 0.0
+    assert tanh_row["max_w1_col_symmetry_diff"] == 0.0
+    assert tanh_row["acc"] <= 0.75
     assert g2["success_rate_pct"] == 0.0
     assert g2["max_w1_col_symmetry_diff"] == 0.0
     assert rec["metric"]["max_grad_norm_w1"] == 0.0
@@ -54,7 +62,7 @@ def test_03_G3_100에폭_loss_0_1_달성률_을_확률로():
     xor_data = metric("xor_init.json")
     assert xor_data is not None
     e3 = xor_data["e3_20seed_table"]
-    assert e3["he+relu h4 lr0.5 (미션 최소 사양)"]["loss_lt_0_1_rate_pct"] == 35.0
+    assert e3["he+relu h4 lr0.5 (소형 설정)"]["loss_lt_0_1_rate_pct"] == 35.0
     assert e3["he+relu h4 lr1.0"]["loss_lt_0_1_rate_pct"] == 75.0
     assert e3["he+relu h8 lr1.0"]["loss_lt_0_1_rate_pct"] == 100.0
     assert e3["he+relu h8 lr1.0"]["mean_loss_end"] < 0.1

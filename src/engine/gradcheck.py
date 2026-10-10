@@ -6,7 +6,7 @@ Implements:
   - Layer-by-layer and end-to-end MLP gradient check suite (G1: rel_err <= 1e-7)
   - Epsilon sweep experiment (E1: 1e-3 .. 1e-8 truncation vs rounding U-curve)
   - Precision comparison (E4: float64 vs float32 catastrophic cancellation)
-  - Intentional bug mutation detection suite (E0: 5 backward mutations caught)
+  - Intentional bug mutation detection suite (E0: 6 backward mutations caught — B1 by shape check, B2..B6 by gradcheck)
 """
 from __future__ import annotations
 
@@ -317,6 +317,24 @@ def layer_gradcheck_suite(
         tol=tol,
     )
 
+    # 15. Division (요구 4-1 의 '/' — 2026-10-11 감사에서 누락 발견 후 추가)
+    #     분자 a (N, D) / 분모 b (D,) 브로드캐스트 + 스칼라 / 텐서(__rtruediv__) 를 함께 검사한다.
+    #     분모 쪽 기울기 -g * a / b^2 와 브로드캐스트 역합산이 모두 수치미분과 맞아야 한다.
+    #     분모는 0 근처에서 기울기가 폭주하므로 |b| ∈ [0.5, 1.5] 로 떨어뜨린다.
+    #     (이 항목은 기존 1~14번의 난수 소비 순서를 바꾸지 않도록 맨 뒤에 둔다)
+    a_div = rng.normal(size=(4, 5))
+    b_div = rng.uniform(0.5, 1.5, size=(5,)) * rng.choice([-1.0, 1.0], size=(5,))
+    d_div = rng.uniform(0.5, 1.5, size=(4, 1))
+    up_div = rng.normal(size=(4, 5))
+    results["Division"] = gradcheck_tensor(
+        lambda ts: ((ts[0] / ts[1]) * Tensor(up_div, requires_grad=False)).sum()
+        + (2.0 / ts[2]).sum(),
+        [a_div, b_div, d_div],
+        names=["numerator", "denominator_1d", "rdiv_col"],
+        eps=eps,
+        tol=tol,
+    )
+
     return results
 
 
@@ -449,7 +467,10 @@ def dtype_precision_comparison(
 
 
 def mutation_detection_suite(eps: float = DEFAULT_EPS) -> List[Dict[str, object]]:
-    """Verify that gradcheck catches all 5 canonical backward implementation bugs (E0)."""
+    """Verify that the checking pipeline catches all 6 canonical backward implementation bugs (E0).
+
+    B1 is caught by the shape contract (before any numerical comparison); B2..B6 by gradcheck.
+    """
     rng = np.random.default_rng(PROBE_RNG_SEED)
     X = rng.normal(size=(4, 5))
     W = rng.normal(size=(5, 3))
@@ -475,21 +496,22 @@ def mutation_detection_suite(eps: float = DEFAULT_EPS) -> List[Dict[str, object]
     records.append(
         {
             "bug_id": "B1_bias_keepdims_shape_mismatch",
-            "description": "db = dz.sum(axis=0, keepdims=True) leaves shape (1, 3) instead of (3,)",
+            "description": "db = dz.sum(axis=0, keepdims=True) leaves shape (1, 3) instead of (3,) (caught by shape check before any numerical comparison)",
             "caught": bool(shape_mismatch),
             "failure_mode": f"ShapeError: {db_keepdims.shape} != {b.shape} (crashes in-place += in Tensor.backward)",
             "rel_error": None,
         }
     )
 
-    # Bug 2: Transpose omission / sign error in dW
-    raw_transpose_bug = (W @ dz.T).T
-    wrong_dW = raw_transpose_bug if raw_transpose_bug.shape == W.shape else -(X.T @ dz)
+    # Bug 2: dW sign flipped (-(X.T @ dz)).
+    # 정정(2026-10-11): 이전 설명은 "Using W instead of X.T" 였지만, 그 식 (W @ dz.T).T 는 shape 가
+    # (4, 5) 라 W (5, 3) 와 맞지 않아 매번 부호 반전 분기로 떨어졌다. 실제로 검사되던 것은 부호 반전이다.
+    wrong_dW = -(X.T @ dz)
     err_b2 = relative_error(wrong_dW, num_dW)
     records.append(
         {
-            "bug_id": "B2_matmul_transpose_omitted",
-            "description": "Using W instead of X.T in dW backward",
+            "bug_id": "B2_dW_sign_flipped",
+            "description": "dW backward has flipped sign: -(X.T @ dz) instead of X.T @ dz",
             "caught": bool(err_b2 > GRADCHECK_TOL),
             "failure_mode": "NumericalGradcheckFailure",
             "rel_error": err_b2,
@@ -546,6 +568,36 @@ def mutation_detection_suite(eps: float = DEFAULT_EPS) -> List[Dict[str, object]
             "failure_mode": "NumericalGradcheckFailure",
             "rel_error": err_b5_wrong,
             "correct_rel_error": err_b5_correct,
+        }
+    )
+
+    # Bug 6: '=' instead of '+=' in a backward closure (multi-use node overwrite).
+    # 실제 Tensor 그래프에서 같은 텐서를 두 번 쓰는 L = sum(x * x) 를 만들고, 곱셈 역전파가
+    # self.grad = ... 로 덮어쓰도록 한 변이 클로저를 붙인다. 올바른 값 2x 대신 x 가 남는다.
+    x_ow = X[:, :3].copy()
+    t_ow = Tensor(x_ow, requires_grad=True)
+    out_ow = Tensor(x_ow * x_ow, (t_ow, t_ow), op="*")
+
+    def _overwrite_backward() -> None:
+        t_ow.grad = out_ow.grad * t_ow.data  # path 1 (self)
+        t_ow.grad = out_ow.grad * t_ow.data  # path 2 (other) overwrites instead of accumulating
+
+    out_ow._backward = _overwrite_backward
+    loss_ow = out_ow.sum()
+    loss_ow.backward()
+    num_ow = numerical_gradient(lambda a: float(np.sum(a * a)), x_ow, eps=eps)
+    err_b6 = relative_error(t_ow.grad, num_ow)
+    t_ok = Tensor(x_ow, requires_grad=True)
+    (t_ok * t_ok).sum().backward()
+    err_b6_correct = relative_error(t_ok.grad, num_ow)
+    records.append(
+        {
+            "bug_id": "B6_grad_overwrite_not_accumulate",
+            "description": "Backward closure uses grad = ... instead of grad += ... for a node used twice (x * x gives x, not 2x)",
+            "caught": bool(err_b6 > GRADCHECK_TOL and err_b6_correct <= GRADCHECK_TOL),
+            "failure_mode": "NumericalGradcheckFailure",
+            "rel_error": err_b6,
+            "correct_rel_error": err_b6_correct,
         }
     )
 

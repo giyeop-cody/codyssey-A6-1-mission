@@ -1,11 +1,12 @@
 {
   "mission": "A6-1",
+  "experiment_report_sha256": "5a4508fa80e4edd4e02154fcd17c008e517aeef00ba74ddf191e23c1bf2cebbe",
   "all_passed": true,
   "G1": {
     "value": "max_rel_err=2.169e-08 (<=1e-7), eps=1e-5 rel_err=7.278e-11, float64=1.07e-10 vs float32=3.74e-05",
     "pass": true,
     "passed": true,
-    "how": "gradient_check.py -> reports/gradcheck.json",
+    "how": "gradient_check.py -> reports/gradcheck.json, reports/verification_report.md",
     "description": "gradcheck 상대오차 ≤1e-7 @float64, ε 스윕 표 및 float64 vs float32 정밀도 비교",
     "metric": {
       "max_layer_rel_error": 2.169244839133705e-08,
@@ -20,17 +21,21 @@
       },
       "float64_best_rel_error": 1.0682811820701021e-10,
       "float32_best_rel_error": 3.744292941757157e-05,
-      "all_14_modules_passed": true,
-      "all_5_mutations_caught": true
+      "num_modules": 15,
+      "all_modules_passed": true,
+      "division_rel_error": 2.797485831182114e-09,
+      "num_mutations": 6,
+      "all_mutations_caught": true
     },
     "artifact_sha256": {
-      "reports/gradcheck.json": "700dd1eef9e125ba4f220fb28dd8f0fc994fae972ae4b1c286ffb5e62aa4081d",
-      "reports/gradcheck_report.md": "f438fa0bdc5099de4b394fdcf0336a38cc8154f7b6827ba72bf1b73b18dc20e9",
-      "figures/fig1_gradcheck_eps_dtype.png": "0ac6edc906e43deb5602a1c5d5c1169a04c60c8b17597aca89eaeaffdcd561fc"
+      "reports/gradcheck.json": "2ae793cc1026a5eb97205077e20167c1e7cce910d8ffaa2fc576beb5815fa07f",
+      "reports/gradcheck_report.md": "a2e9d6704a51ea767634a5b35b6a17c70bed34534120c3f55dbfbb7f3d6cd752",
+      "reports/verification_report.md": "138fbfd3b38616374357f73d77dc9c6e1457f1b717da37e6ca8a6b220e830da9",
+      "figures/fig1_gradcheck_eps_dtype.png": "789263a0986a33f444b7a0e6eebde9fb386b1f1832a8c148093c2aa622d5e03a"
     }
   },
   "G2": {
-    "value": "Zero init L@0=0.6931 -> L@50=0.6931 -> L@100=0.6931, acc=50.0%, ‖dW1‖=0.0, 20-seed conv=0/20 (0%)",
+    "value": "Zero init L@0=0.6931 -> L@50=0.6931 -> L@100=0.6931, acc=50.0%, ‖dW1‖=0.0e+00, 20-seed conv=0/20; constant-init symmetry: col diff=0.0e+00 with nonzero grads (tanh min ‖dW1‖=2.83e-03)",
     "pass": true,
     "passed": true,
     "how": "examples/xor.py -> reports/xor_init.json",
@@ -42,12 +47,46 @@
       "acc_pct": 50.0,
       "success_rate_20seeds_pct": 0.0,
       "max_grad_norm_w1": 0.0,
-      "max_w1_col_symmetry_diff": 0.0
+      "max_w1_col_symmetry_diff": 0.0,
+      "symmetry_isolation_passed": true,
+      "symmetry_isolation_rows": [
+        {
+          "init": "constant(0.5)",
+          "act": "tanh",
+          "loss_0": 1.0196117136295597,
+          "loss_end": 0.48522091483811647,
+          "epochs": 1000,
+          "min_grad_norm_w1": 0.0028302072606663504,
+          "max_w1_col_symmetry_diff": 0.0,
+          "acc": 0.75
+        },
+        {
+          "init": "constant(0.5)",
+          "act": "sigmoid",
+          "loss_0": 1.3157010453520561,
+          "loss_end": 0.593275792815992,
+          "epochs": 1000,
+          "min_grad_norm_w1": 0.0007862774450633336,
+          "max_w1_col_symmetry_diff": 0.0,
+          "acc": 0.75
+        },
+        {
+          "init": "constant(0.5)",
+          "act": "relu",
+          "loss_0": 1.2412882826259581,
+          "loss_end": 0.6931471805579453,
+          "epochs": 1000,
+          "min_grad_norm_w1": 0.0,
+          "max_w1_col_symmetry_diff": 0.0,
+          "acc": 0.25
+        }
+      ]
     },
     "artifact_sha256": {
-      "reports/xor_init.json": "999b771a16ba5b990fb98e78905f328f6007783dc3027c1a69aaf3f1a6efbfe7",
-      "reports/xor_report.md": "9ba23a9d835d76b66f4751ee95ae8f95a4546164721718afda0b778a18b25ba1",
-      "figures/fig2_xor_init_comparison.png": "966166493554e2d1872b6ac058643035c88e53fe52a15dced52d18978e73f25b"
+      "reports/xor_init.json": "5f3e6bf2c7516b484ddd00a8ac2cd3fd160670ff3a2cf36c99f754caa20f1f31",
+      "reports/xor_report.md": "2bca7c00717ec764c47d665b6fca77b0dace3d88d25d6d83193ccb9c41051939",
+      "figures/fig2_xor_init_comparison.png": "6f46bc85dc3ebab4aeb67dfce3abbd0f2b7cc697b10fe4152c4bf074ce5c12a9",
+      "figures/fig5_init_comparison_zero_random_he.png": "1b77f8f5a60551df731cdb40ad70192ba625e0dab228ab03f0f279e6633864a4"
     }
   },
   "G3": {
@@ -55,7 +94,7 @@
     "pass": true,
     "passed": true,
     "how": "examples/xor.py -> reports/xor_init.json",
-    "description": "100에폭 XOR Loss<0.1 20시드 달성률 확률 보고 (h4 lr0.5 35%, h4 lr1.0 75%, h8 lr1.0 100%)",
+    "description": "He init XOR 100에폭 내 Loss<0.1 (또는 acc>=95%) — 20시드 달성률로 보고. 은닉 폭·lr 은 원문이 정하지 않으므로 설정별로 모두 공개",
     "metric": {
       "he_relu_h4_lr05_rate_pct": 35.0,
       "he_relu_h4_lr05_mean_loss": 0.21020480586773277,
@@ -63,18 +102,19 @@
       "he_relu_h8_lr10_rate_pct": 100.0,
       "he_relu_h8_lr10_mean_loss": 0.023558288064498032,
       "he_relu_h8_lr10_mean_acc_pct": 100.0,
-      "xavier_tanh_h8_lr10_rate_pct": 100.0,
+      "xavier_tanh_h8_lr10_rate_pct": 95.0,
+      "lecun_fan_in_tanh_h8_lr10_rate_pct": 100.0,
       "zero_relu_h8_lr10_rate_pct": 0.0
     },
     "artifact_sha256": {
-      "reports/xor_init.json": "999b771a16ba5b990fb98e78905f328f6007783dc3027c1a69aaf3f1a6efbfe7",
-      "reports/xor_report.md": "9ba23a9d835d76b66f4751ee95ae8f95a4546164721718afda0b778a18b25ba1",
-      "figures/fig2_xor_init_comparison.png": "966166493554e2d1872b6ac058643035c88e53fe52a15dced52d18978e73f25b",
+      "reports/xor_init.json": "5f3e6bf2c7516b484ddd00a8ac2cd3fd160670ff3a2cf36c99f754caa20f1f31",
+      "reports/xor_report.md": "2bca7c00717ec764c47d665b6fca77b0dace3d88d25d6d83193ccb9c41051939",
+      "figures/fig2_xor_init_comparison.png": "6f46bc85dc3ebab4aeb67dfce3abbd0f2b7cc697b10fe4152c4bf074ce5c12a9",
       "figures/fig3_optimizer_and_activations.png": "c622c6c38de5d6c643aa251b0bc3400d7447d0ee5e7e3bb4a22def36a0eb0179"
     }
   },
   "G4": {
-    "value": "load_digits 1ep(45 iters, 64->64->10, batch=32): zero=10.28%, he(lr=0.1)=79.17% (FAIL), he(lr=0.5)=92.50% (PASS >=80%), 5ep+wd=97.22%",
+    "value": "load_digits 1ep(45 iters, 64->64->10, batch=32): zero=10.28%, he(lr=0.1)=79.17% (FAIL), he(lr=0.5)=92.50% (PASS >=80%), 5ep+wd=97.22%; original MNIST he 1ep=93.76%",
     "pass": true,
     "passed": true,
     "how": "examples/digits.py -> reports/digits_metrics.json",
@@ -84,6 +124,13 @@
       "he_lr01_acc_pct": 79.17,
       "he_lr05_acc_pct": 92.5,
       "he_5ep_wd_acc_pct": 97.22,
+      "original_mnist_optional": {
+        "target_acc": 0.8,
+        "he_1ep_acc_pct": 93.76,
+        "random_1ep_acc_pct": 88.0,
+        "zero_1ep_acc_pct": 11.35,
+        "passed": true
+      },
       "config": {
         "dataset": "sklearn.datasets.load_digits",
         "architecture": "64 -> 64 -> 10",
@@ -94,9 +141,11 @@
       }
     },
     "artifact_sha256": {
-      "reports/digits_metrics.json": "5e17fd7b854be65cd66414eb9ee6d1c84c0f0af9b943847066cdf6fec8473a08",
-      "reports/digits_report.md": "db5a822dcb3dbc9b40fcc3e3fa12364708aefe9dd240abbc5591e30ec433f042",
-      "figures/fig4_digits_training_and_regularization.png": "bc5faac76fa55c1636de565d6e41ee901cb5407767877250b01ce4f57e2291a1"
+      "reports/digits_metrics.json": "4804bf3bcf3801a8622ef6ea141c07b2745695c5d3c78d641131d0a182c99578",
+      "reports/digits_report.md": "bb8755ece9959b5fb7e7ce08eee2de6b3a3e27bca69edfb7da2e59e3f14d05f5",
+      "figures/fig4_digits_training_and_regularization.png": "4ab19bfc3a52625b32572d3dbe502e3141dfb77ff594e2a45aae051c343e4a57",
+      "reports/mnist_metrics.json": "110ac7aef371b0cacf165b1ee13c712dfb94d3e375f9642291bc239e4e82249e",
+      "reports/mnist_report.md": "b3960c9b9463a58bdd0f9866f4564ebfe7fba4812330069e71473fbf4beceade"
     }
   },
   "gates": {
@@ -104,7 +153,7 @@
       "value": "max_rel_err=2.169e-08 (<=1e-7), eps=1e-5 rel_err=7.278e-11, float64=1.07e-10 vs float32=3.74e-05",
       "pass": true,
       "passed": true,
-      "how": "gradient_check.py -> reports/gradcheck.json",
+      "how": "gradient_check.py -> reports/gradcheck.json, reports/verification_report.md",
       "description": "gradcheck 상대오차 ≤1e-7 @float64, ε 스윕 표 및 float64 vs float32 정밀도 비교",
       "metric": {
         "max_layer_rel_error": 2.169244839133705e-08,
@@ -119,17 +168,21 @@
         },
         "float64_best_rel_error": 1.0682811820701021e-10,
         "float32_best_rel_error": 3.744292941757157e-05,
-        "all_14_modules_passed": true,
-        "all_5_mutations_caught": true
+        "num_modules": 15,
+        "all_modules_passed": true,
+        "division_rel_error": 2.797485831182114e-09,
+        "num_mutations": 6,
+        "all_mutations_caught": true
       },
       "artifact_sha256": {
-        "reports/gradcheck.json": "700dd1eef9e125ba4f220fb28dd8f0fc994fae972ae4b1c286ffb5e62aa4081d",
-        "reports/gradcheck_report.md": "f438fa0bdc5099de4b394fdcf0336a38cc8154f7b6827ba72bf1b73b18dc20e9",
-        "figures/fig1_gradcheck_eps_dtype.png": "0ac6edc906e43deb5602a1c5d5c1169a04c60c8b17597aca89eaeaffdcd561fc"
+        "reports/gradcheck.json": "2ae793cc1026a5eb97205077e20167c1e7cce910d8ffaa2fc576beb5815fa07f",
+        "reports/gradcheck_report.md": "a2e9d6704a51ea767634a5b35b6a17c70bed34534120c3f55dbfbb7f3d6cd752",
+        "reports/verification_report.md": "138fbfd3b38616374357f73d77dc9c6e1457f1b717da37e6ca8a6b220e830da9",
+        "figures/fig1_gradcheck_eps_dtype.png": "789263a0986a33f444b7a0e6eebde9fb386b1f1832a8c148093c2aa622d5e03a"
       }
     },
     "G2": {
-      "value": "Zero init L@0=0.6931 -> L@50=0.6931 -> L@100=0.6931, acc=50.0%, ‖dW1‖=0.0, 20-seed conv=0/20 (0%)",
+      "value": "Zero init L@0=0.6931 -> L@50=0.6931 -> L@100=0.6931, acc=50.0%, ‖dW1‖=0.0e+00, 20-seed conv=0/20; constant-init symmetry: col diff=0.0e+00 with nonzero grads (tanh min ‖dW1‖=2.83e-03)",
       "pass": true,
       "passed": true,
       "how": "examples/xor.py -> reports/xor_init.json",
@@ -141,12 +194,46 @@
         "acc_pct": 50.0,
         "success_rate_20seeds_pct": 0.0,
         "max_grad_norm_w1": 0.0,
-        "max_w1_col_symmetry_diff": 0.0
+        "max_w1_col_symmetry_diff": 0.0,
+        "symmetry_isolation_passed": true,
+        "symmetry_isolation_rows": [
+          {
+            "init": "constant(0.5)",
+            "act": "tanh",
+            "loss_0": 1.0196117136295597,
+            "loss_end": 0.48522091483811647,
+            "epochs": 1000,
+            "min_grad_norm_w1": 0.0028302072606663504,
+            "max_w1_col_symmetry_diff": 0.0,
+            "acc": 0.75
+          },
+          {
+            "init": "constant(0.5)",
+            "act": "sigmoid",
+            "loss_0": 1.3157010453520561,
+            "loss_end": 0.593275792815992,
+            "epochs": 1000,
+            "min_grad_norm_w1": 0.0007862774450633336,
+            "max_w1_col_symmetry_diff": 0.0,
+            "acc": 0.75
+          },
+          {
+            "init": "constant(0.5)",
+            "act": "relu",
+            "loss_0": 1.2412882826259581,
+            "loss_end": 0.6931471805579453,
+            "epochs": 1000,
+            "min_grad_norm_w1": 0.0,
+            "max_w1_col_symmetry_diff": 0.0,
+            "acc": 0.25
+          }
+        ]
       },
       "artifact_sha256": {
-        "reports/xor_init.json": "999b771a16ba5b990fb98e78905f328f6007783dc3027c1a69aaf3f1a6efbfe7",
-        "reports/xor_report.md": "9ba23a9d835d76b66f4751ee95ae8f95a4546164721718afda0b778a18b25ba1",
-        "figures/fig2_xor_init_comparison.png": "966166493554e2d1872b6ac058643035c88e53fe52a15dced52d18978e73f25b"
+        "reports/xor_init.json": "5f3e6bf2c7516b484ddd00a8ac2cd3fd160670ff3a2cf36c99f754caa20f1f31",
+        "reports/xor_report.md": "2bca7c00717ec764c47d665b6fca77b0dace3d88d25d6d83193ccb9c41051939",
+        "figures/fig2_xor_init_comparison.png": "6f46bc85dc3ebab4aeb67dfce3abbd0f2b7cc697b10fe4152c4bf074ce5c12a9",
+        "figures/fig5_init_comparison_zero_random_he.png": "1b77f8f5a60551df731cdb40ad70192ba625e0dab228ab03f0f279e6633864a4"
       }
     },
     "G3": {
@@ -154,7 +241,7 @@
       "pass": true,
       "passed": true,
       "how": "examples/xor.py -> reports/xor_init.json",
-      "description": "100에폭 XOR Loss<0.1 20시드 달성률 확률 보고 (h4 lr0.5 35%, h4 lr1.0 75%, h8 lr1.0 100%)",
+      "description": "He init XOR 100에폭 내 Loss<0.1 (또는 acc>=95%) — 20시드 달성률로 보고. 은닉 폭·lr 은 원문이 정하지 않으므로 설정별로 모두 공개",
       "metric": {
         "he_relu_h4_lr05_rate_pct": 35.0,
         "he_relu_h4_lr05_mean_loss": 0.21020480586773277,
@@ -162,18 +249,19 @@
         "he_relu_h8_lr10_rate_pct": 100.0,
         "he_relu_h8_lr10_mean_loss": 0.023558288064498032,
         "he_relu_h8_lr10_mean_acc_pct": 100.0,
-        "xavier_tanh_h8_lr10_rate_pct": 100.0,
+        "xavier_tanh_h8_lr10_rate_pct": 95.0,
+        "lecun_fan_in_tanh_h8_lr10_rate_pct": 100.0,
         "zero_relu_h8_lr10_rate_pct": 0.0
       },
       "artifact_sha256": {
-        "reports/xor_init.json": "999b771a16ba5b990fb98e78905f328f6007783dc3027c1a69aaf3f1a6efbfe7",
-        "reports/xor_report.md": "9ba23a9d835d76b66f4751ee95ae8f95a4546164721718afda0b778a18b25ba1",
-        "figures/fig2_xor_init_comparison.png": "966166493554e2d1872b6ac058643035c88e53fe52a15dced52d18978e73f25b",
+        "reports/xor_init.json": "5f3e6bf2c7516b484ddd00a8ac2cd3fd160670ff3a2cf36c99f754caa20f1f31",
+        "reports/xor_report.md": "2bca7c00717ec764c47d665b6fca77b0dace3d88d25d6d83193ccb9c41051939",
+        "figures/fig2_xor_init_comparison.png": "6f46bc85dc3ebab4aeb67dfce3abbd0f2b7cc697b10fe4152c4bf074ce5c12a9",
         "figures/fig3_optimizer_and_activations.png": "c622c6c38de5d6c643aa251b0bc3400d7447d0ee5e7e3bb4a22def36a0eb0179"
       }
     },
     "G4": {
-      "value": "load_digits 1ep(45 iters, 64->64->10, batch=32): zero=10.28%, he(lr=0.1)=79.17% (FAIL), he(lr=0.5)=92.50% (PASS >=80%), 5ep+wd=97.22%",
+      "value": "load_digits 1ep(45 iters, 64->64->10, batch=32): zero=10.28%, he(lr=0.1)=79.17% (FAIL), he(lr=0.5)=92.50% (PASS >=80%), 5ep+wd=97.22%; original MNIST he 1ep=93.76%",
       "pass": true,
       "passed": true,
       "how": "examples/digits.py -> reports/digits_metrics.json",
@@ -183,6 +271,13 @@
         "he_lr01_acc_pct": 79.17,
         "he_lr05_acc_pct": 92.5,
         "he_5ep_wd_acc_pct": 97.22,
+        "original_mnist_optional": {
+          "target_acc": 0.8,
+          "he_1ep_acc_pct": 93.76,
+          "random_1ep_acc_pct": 88.0,
+          "zero_1ep_acc_pct": 11.35,
+          "passed": true
+        },
         "config": {
           "dataset": "sklearn.datasets.load_digits",
           "architecture": "64 -> 64 -> 10",
@@ -193,9 +288,11 @@
         }
       },
       "artifact_sha256": {
-        "reports/digits_metrics.json": "5e17fd7b854be65cd66414eb9ee6d1c84c0f0af9b943847066cdf6fec8473a08",
-        "reports/digits_report.md": "db5a822dcb3dbc9b40fcc3e3fa12364708aefe9dd240abbc5591e30ec433f042",
-        "figures/fig4_digits_training_and_regularization.png": "bc5faac76fa55c1636de565d6e41ee901cb5407767877250b01ce4f57e2291a1"
+        "reports/digits_metrics.json": "4804bf3bcf3801a8622ef6ea141c07b2745695c5d3c78d641131d0a182c99578",
+        "reports/digits_report.md": "bb8755ece9959b5fb7e7ce08eee2de6b3a3e27bca69edfb7da2e59e3f14d05f5",
+        "figures/fig4_digits_training_and_regularization.png": "4ab19bfc3a52625b32572d3dbe502e3141dfb77ff594e2a45aae051c343e4a57",
+        "reports/mnist_metrics.json": "110ac7aef371b0cacf165b1ee13c712dfb94d3e375f9642291bc239e4e82249e",
+        "reports/mnist_report.md": "b3960c9b9463a58bdd0f9866f4564ebfe7fba4812330069e71473fbf4beceade"
       }
     }
   }

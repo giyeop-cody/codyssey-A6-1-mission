@@ -4,14 +4,18 @@ Runs:
   1. Layer-by-layer and end-to-end MLP analytic vs numerical gradient checks (eps=1e-5, float64)
   2. Epsilon sweep experiment (1e-3 .. 1e-8) demonstrating truncation vs round-off U-curve
   3. Precision comparison (float64 vs float32)
-  4. Intentional backward bug mutation detection suite (5 mutations)
-Writes reports/gradcheck.json and reports/gradcheck_report.md.
+  4. Intentional backward bug mutation detection suite (6 mutations: B1 shape contract, B2..B6 gradcheck)
+Writes reports/gradcheck.json, reports/gradcheck_report.md (tables) and
+reports/verification_report.md (= the verbatim console log of this script + verdict; 2026-10-11 audit F2:
+the mission deliverable 2 asks for the "script execution log" and the rubric names verification_report.md).
 """
 from __future__ import annotations
 
-import json
+import platform
 from pathlib import Path
-from typing import Dict
+from typing import Dict, List
+
+import numpy as np
 
 from config import DEFAULT_EPS, GRADCHECK_TOL, REPORTS_DIR
 from src._common import dump_json, ensure_dirs, fmt_sci
@@ -51,7 +55,66 @@ def run_gradient_check() -> Dict[str, object]:
 
     dump_json(REPORTS_DIR / "gradcheck.json", payload)
     _write_markdown_report(REPORTS_DIR / "gradcheck_report.md", payload)
+    _write_verification_report(REPORTS_DIR / "verification_report.md", payload)
     return payload
+
+
+def console_log_lines(payload: Dict[str, object]) -> List[str]:
+    """The exact lines `python3 gradient_check.py` prints (also embedded verbatim in verification_report.md)."""
+    suite = payload["layer_suite"]
+    out: List[str] = [
+        f"=== Numerical Gradient Check Suite (eps={payload['eps']:.0e}, float64, central difference) ===",
+        "    rel_err(i) = |analytic_i - numeric_i| / max(|analytic_i|, |numeric_i|, 1e-12); reported = max over all elements",
+    ]
+    for name, info in suite.items():
+        per_input = ", ".join(f"{k}={v['rel_error']:.2e}" for k, v in info["inputs"].items())
+        out.append(f"  [{'PASS' if info['passed'] else 'FAIL'}] {name:<22s} max_rel_err={info['max_rel_error']:.3e}  ({per_input})")
+    out.append(
+        f"Overall max relative error: {payload['max_rel_error']:.3e} (tol <= {payload['tol']:.0e}) "
+        f"-> {sum(1 for i in suite.values() if i['passed'])}/{len(suite)} modules PASS"
+    )
+    out.append("")
+    out.append("=== E1 eps sweep  L = sum(sigmoid(x @ W)^2), W rel.err (global denominator) ===")
+    for row in payload["eps_sweep"]["rows"]:
+        out.append(f"  eps={row['eps_label']}  rel_err={row['rel_error']:.3e}  {'PASS' if row['passes_1e7'] else 'FAIL'}")
+    dt = payload["dtype_comparison"]
+    out.append("")
+    out.append("=== E4 dtype comparison (best over eps) ===")
+    out.append(f"  float64 best={dt['float64_best_rel_error']:.2e} @ eps={dt['float64_best_eps']}")
+    out.append(f"  float32 best={dt['float32_best_rel_error']:.2e} @ eps={dt['float32_best_eps']}  (cannot reach 1e-7)")
+    out.append("")
+    muts = payload["mutation_detection"]
+    bugs = [m for m in muts if not str(m["bug_id"]).startswith("REF_")]
+    out.append(f"=== E0 intentional backward bugs ({sum(1 for m in bugs if m['caught'])}/{len(bugs)} caught) ===")
+    for m in muts:
+        rel = "ShapeError" if m["rel_error"] is None else f"{m['rel_error']:.2e}"
+        tag = "REF " if str(m["bug_id"]).startswith("REF_") else ("CAUGHT" if m["caught"] else "MISSED")
+        out.append(f"  [{tag}] {m['bug_id']:<36s} rel_err={rel}")
+    return out
+
+
+def _write_verification_report(path: Path, payload: Dict[str, object]) -> None:
+    suite = payload["layer_suite"]
+    passed = payload["all_layers_passed"] and payload["all_mutations_caught"]
+    lines = [
+        "# Verification Report - Numerical vs Analytic Gradient (Deliverable 2, Gate G1)",
+        "",
+        "- **Command**: `python3 gradient_check.py` (also run by `python3 scripts/run_all.py`)",
+        f"- **Environment**: Python `{platform.python_version()}`, NumPy `{np.__version__}`, dtype `float64`",
+        f"- **Formula**: `grad ~ [f(x + eps) - f(x - eps)] / (2 * eps)`, `eps = {payload['eps']:.0e}` (mission 4-2)",
+        f"- **Criterion**: relative error `<= {payload['tol']:.0e}` for every operator / layer / loss (mission 4-2, success table)",
+        f"- **Scope**: {len(suite)} modules - `+ - *` with broadcasting, `/` (numerator, broadcast denominator, scalar/tensor), `matmul`, `Linear`, `ReLU`, `Sigmoid`, `Softmax`, `Tanh`, `LeakyReLU`, `ELU`, `Dropout`, `MSE`, `BCE`, `CrossEntropy`, 2-layer MLP end-to-end",
+        f"- **Verdict**: **{'PASS' if passed else 'FAIL'}** - max relative error `{payload['max_rel_error']:.3e}`",
+        "- **Detailed tables**: [`gradcheck_report.md`](gradcheck_report.md) · raw numbers: `reports/gradcheck.json`",
+        "- **Proof as test code**: `tests/test_engine_and_layers.py::test_all_modules_pass_gradcheck` re-runs the suite live (not from JSON) and asserts `<= 1e-7`.",
+        "",
+        "## Script execution log (verbatim stdout)",
+        "",
+        "```text",
+        *console_log_lines(payload),
+        "```",
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _write_markdown_report(path: Path, payload: Dict[str, object]) -> None:
@@ -69,8 +132,8 @@ def _write_markdown_report(path: Path, payload: Dict[str, object]) -> None:
         f"- **Step Size (`eps`)**: `{payload['eps']:.0e}` (`float64`)",
         f"- **Pass Threshold (`tol`)**: `rel.err <= {payload['tol']:.0e}`",
         f"- **Overall Max Relative Error**: `{fmt_sci(payload['max_rel_error'], 3)}`",
-        f"- **All 14 Operators / Layers / Losses Passed**: `{payload['all_layers_passed']}`",
-        f"- **All 5 Intentional Bug Mutations Caught**: `{payload['all_mutations_caught']}`",
+        f"- **All {len(payload['layer_suite'])} Operators / Layers / Losses Passed**: `{payload['all_layers_passed']}`",
+        f"- **All {sum(1 for m in payload['mutation_detection'] if not str(m['bug_id']).startswith('REF_'))} Intentional Bug Mutations Caught** (B1 by shape contract, others by gradcheck): `{payload['all_mutations_caught']}`",
         "",
         "## 2. Layer-by-Layer & End-to-End MLP Gradient Check (`eps=1e-5`, `float64`)",
         "",
@@ -147,10 +210,7 @@ def _write_markdown_report(path: Path, payload: Dict[str, object]) -> None:
 
 def main() -> None:
     payload = run_gradient_check()
-    print("=== Numerical Gradient Check Suite (eps=1e-5, float64) ===")
-    for name, info in payload["layer_suite"].items():
-        print(f"  [{ 'PASS' if info['passed'] else 'FAIL' }] {name:<22s} max_rel_err={info['max_rel_error']:.3e}")
-    print(f"Overall max relative error: {payload['max_rel_error']:.3e} (tol <= {payload['tol']:.0e})")
+    print("\n".join(console_log_lines(payload)))
     if not payload["all_layers_passed"] or not payload["all_mutations_caught"]:
         raise SystemExit(1)
 

@@ -6,8 +6,8 @@
 - **Step Size (`eps`)**: `1e-05` (`float64`)
 - **Pass Threshold (`tol`)**: `rel.err <= 1e-07`
 - **Overall Max Relative Error**: `2.169e-08`
-- **All 14 Operators / Layers / Losses Passed**: `True`
-- **All 5 Intentional Bug Mutations Caught**: `True`
+- **All 15 Operators / Layers / Losses Passed**: `True`
+- **All 6 Intentional Bug Mutations Caught** (B1 by shape contract, others by gradcheck): `True`
 
 ## 2. Layer-by-Layer & End-to-End MLP Gradient Check (`eps=1e-5`, `float64`)
 
@@ -25,8 +25,9 @@
 | `Dropout` | `x` (1.89e-10) | `1.894e-10` | `<= 1e-07` | **PASS** |
 | `MSELoss` | `pred` (8.80e-10) | `8.796e-10` | `<= 1e-07` | **PASS** |
 | `BCELoss` | `probs` (2.49e-10) | `2.493e-10` | `<= 1e-07` | **PASS** |
-| `CrossEntropyLoss` | `logits` (5.22e-10) | `5.224e-10` | `<= 1e-07` | **PASS** |
-| `MLP_EndToEnd` | `X` (6.92e-09), `W1` (9.76e-10), `b1` (1.62e-09), `W2` (4.80e-10), `b2` (6.98e-11) | `6.915e-09` | `<= 1e-07` | **PASS** |
+| `CrossEntropyLoss` | `logits` (2.99e-09) | `2.988e-09` | `<= 1e-07` | **PASS** |
+| `MLP_EndToEnd` | `X` (8.30e-09), `W1` (2.15e-09), `b1` (7.35e-10), `W2` (4.04e-10), `b2` (6.98e-11) | `8.304e-09` | `<= 1e-07` | **PASS** |
+| `Division` | `numerator` (4.44e-10), `denominator_1d` (2.80e-09), `rdiv_col` (2.07e-10) | `2.797e-09` | `<= 1e-07` | **PASS** |
 
 ## 3. Step-Size (`eps`) Sweep: Truncation Error vs Round-Off Error (E1)
 
@@ -58,9 +59,10 @@ Centered finite-difference total error follows $E(\varepsilon) \approx \frac{\va
 
 | Bug ID | Mutation Description | Failure Mode | Measured `rel.err` | Detected |
 | --- | --- | --- | --- | --- |
-| `B1_bias_keepdims_shape_mismatch` | db = dz.sum(axis=0, keepdims=True) leaves shape (1, 3) instead of (3,) | `ShapeError: (1, 3) != (3,) (crashes in-place += in Tensor.backward)` | ShapeError | `True` |
-| `B2_matmul_transpose_omitted` | Using W instead of X.T in dW backward | `NumericalGradcheckFailure` | `2.00e+00` | `True` |
+| `B1_bias_keepdims_shape_mismatch` | db = dz.sum(axis=0, keepdims=True) leaves shape (1, 3) instead of (3,) (caught by shape check before any numerical comparison) | `ShapeError: (1, 3) != (3,) (crashes in-place += in Tensor.backward)` | ShapeError | `True` |
+| `B2_dW_sign_flipped` | dW backward has flipped sign: -(X.T @ dz) instead of X.T @ dz | `NumericalGradcheckFailure` | `2.00e+00` | `True` |
 | `B3_relu_mask_inverted` | ReLU backward uses (z < 0) instead of (z > 0) | `NumericalGradcheckFailure` | `1.69e+00` | `True` |
 | `B4_mse_missing_1_over_N` | MSE backward omits division by N=Y.size (off by 12x) | `NumericalGradcheckFailure` | `9.17e-01` | `True` |
 | `B5_softmax_diagonal_only` | Softmax backward uses s*(1-s)*g, dropping off-diagonal -s_i*s_j*g_j terms | `NumericalGradcheckFailure` | `6.66e-01` | `True` |
+| `B6_grad_overwrite_not_accumulate` | Backward closure uses grad = ... instead of grad += ... for a node used twice (x * x gives x, not 2x) | `NumericalGradcheckFailure` | `5.00e-01` | `True` |
 | `REF_correct_linear_relu_mse` | Reference correct dW = X.T @ dz and db = dz.sum(axis=0) | `Pass` | `4.17e-10` | `False` |
