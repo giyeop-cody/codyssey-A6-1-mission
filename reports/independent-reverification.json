@@ -18,5 +18,45 @@
   "verification_scope": "25 tests 통과. 자체 엔진에서 seed0/He/hidden8/lr.5/100 epoch XOR 정확도 100%를 새로 확인했다. zero 초기화는 50/100 epoch loss .693147로 유지된다. 모든15개 연산/레이어 gradient check를 ε=1e-5로 새로 실행해 최대 상대 오차2.17e-8(<1e-7)를 확인했다. Digits를 MNIST로 바꾸어 표현하지 않는다. 원문 최소 기준에서 MNIST는 선택이다.",
   "all_requirements_certified": false,
   "remaining": [],
-  "verification_scope_complete": true
+  "verification_scope_complete": true,
+  "current_platform_tests": {
+    "mission": "A6-1",
+    "exit_code": 0,
+    "summary": [
+      ".........................                                                [100%]",
+      "25 passed in 31.54s"
+    ],
+    "counts": {
+      "passed": 25
+    },
+    "date": "2026-10-12",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "scope": "Current platform pytest only; archived training and GUI evidence is separate."
+  },
+  "publication_review": {
+    "date": "2026-10-12",
+    "artifact_review_passed": true,
+    "blocking_issues": [],
+    "documented_limits": [],
+    "test_counts": {
+      "passed": 25
+    },
+    "gate_commands": [
+      {
+        "mission": "A6-1",
+        "command": "scripts/check_mission.py",
+        "exit_code": 0,
+        "log": "reports\\current-verification\\A6-1-check_mission-gate.log",
+        "summary": [
+          "[Stage 4] Intentional Bug Mutation Suite (6/6 caught): PASS",
+          "[Stage 5] Single-Source Seed Hygiene (config.py): PASS",
+          "[Stage 6] Markdown Table Alignment & Zero CJK Check: PASS",
+          "[Stage 7] Visual Figures Integrity (5 PNGs): PASS",
+          "[Stage 8] Hand Derivations Document (P0): PASS",
+          "=== ALL 8 SELF-CHECK STAGES PASSED ==="
+        ]
+      }
+    ],
+    "scope": "Implementation, retained artifact integrity and original-question coverage; not a personal-ability certification or a new full training run."
+  }
 }
