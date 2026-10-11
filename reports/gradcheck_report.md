@@ -40,7 +40,7 @@ Centered finite-difference total error follows $E(\varepsilon) \approx \frac{\va
 | `1e-05` | `7.278e-11` | `7.278e-11` | `1.009e-10` | `PASS` |
 | `1e-06` | `3.926e-10` | `1.122e-09` | `4.976e-10` | `PASS` |
 | `1e-07` | `2.488e-09` | `7.486e-09` | `3.509e-09` | `PASS` |
-| `1e-08` | `3.225e-08` | `1.348e-07` | `9.777e-08` | `PASS` |
+| `1e-08` | `3.225e-08` | `1.348e-07` | `8.484e-08` | `PASS` |
 
 ## 4. Precision Comparison: `float64` vs `float32` (E4)
 

@@ -28,9 +28,9 @@
       "all_mutations_caught": true
     },
     "artifact_sha256": {
-      "reports/gradcheck.json": "2ae793cc1026a5eb97205077e20167c1e7cce910d8ffaa2fc576beb5815fa07f",
-      "reports/gradcheck_report.md": "a2e9d6704a51ea767634a5b35b6a17c70bed34534120c3f55dbfbb7f3d6cd752",
-      "reports/verification_report.md": "138fbfd3b38616374357f73d77dc9c6e1457f1b717da37e6ca8a6b220e830da9",
+      "reports/gradcheck.json": "b4a62c675ad1ad48024be322e5e18bfefd42957b8ce054f0b00a3079954e49b2",
+      "reports/gradcheck_report.md": "78f5959d3f7b290d681c98fa96543ab7daafeba2b8acda1272b11169368f75d5",
+      "reports/verification_report.md": "6cd05446c93b7a6a8402045eb3420ddae6336fc0386859ed18631bd685839b47",
       "figures/fig1_gradcheck_eps_dtype.png": "789263a0986a33f444b7a0e6eebde9fb386b1f1832a8c148093c2aa622d5e03a"
     }
   },
@@ -175,9 +175,9 @@
         "all_mutations_caught": true
       },
       "artifact_sha256": {
-        "reports/gradcheck.json": "2ae793cc1026a5eb97205077e20167c1e7cce910d8ffaa2fc576beb5815fa07f",
-        "reports/gradcheck_report.md": "a2e9d6704a51ea767634a5b35b6a17c70bed34534120c3f55dbfbb7f3d6cd752",
-        "reports/verification_report.md": "138fbfd3b38616374357f73d77dc9c6e1457f1b717da37e6ca8a6b220e830da9",
+        "reports/gradcheck.json": "b4a62c675ad1ad48024be322e5e18bfefd42957b8ce054f0b00a3079954e49b2",
+        "reports/gradcheck_report.md": "78f5959d3f7b290d681c98fa96543ab7daafeba2b8acda1272b11169368f75d5",
+        "reports/verification_report.md": "6cd05446c93b7a6a8402045eb3420ddae6336fc0386859ed18631bd685839b47",
         "figures/fig1_gradcheck_eps_dtype.png": "789263a0986a33f444b7a0e6eebde9fb386b1f1832a8c148093c2aa622d5e03a"
       }
     },

@@ -1,7 +1,7 @@
 # Verification Report - Numerical vs Analytic Gradient (Deliverable 2, Gate G1)
 
 - **Command**: `python3 gradient_check.py` (also run by `python3 scripts/run_all.py`)
-- **Environment**: Python `3.13.16`, NumPy `2.3.5`, dtype `float64`
+- **Environment**: Python `3.12.13`, NumPy `1.26.4`, dtype `float64`
 - **Formula**: `grad ~ [f(x + eps) - f(x - eps)] / (2 * eps)`, `eps = 1e-05` (mission 4-2)
 - **Criterion**: relative error `<= 1e-07` for every operator / layer / loss (mission 4-2, success table)
 - **Scope**: 15 modules - `+ - *` with broadcasting, `/` (numerator, broadcast denominator, scalar/tensor), `matmul`, `Linear`, `ReLU`, `Sigmoid`, `Softmax`, `Tanh`, `LeakyReLU`, `ELU`, `Dropout`, `MSE`, `BCE`, `CrossEntropy`, 2-layer MLP end-to-end
