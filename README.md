@@ -254,3 +254,8 @@ print(f"{float(loss.data):.4f}")
 - `Tensor.backward()` 는 **중간 노드의 grad 를 0 으로 되돌리지 않는다**. 같은 그래프에서 `backward()` 를 두 번 부르면 중간 노드에 남은 grad 위에 다시 더해져, 잎 노드 grad 가 단순 2배가 아니라 더 커진다(실측: `a=2, b=3a, L=b²` 에서 1회 `36`, 2회째 `144`; PyTorch 식 누적이면 `72`). 학습 루프에서는 매 스텝 순전파로 그래프를 새로 만들고 `optimizer.zero_grad()` 로 파라미터 grad 를 비우므로 영향이 없다(5-4 예시, `tests/test_engine_and_layers.py` 의 누적 테스트).
 - XOR 표의 `@100` 은 100번째 업데이트 *직전* 손실이다(`losses[99]`).
 - `report/` 는 `reports/*.md` 의 사본이다(원문 §2-1 경로 호환).
+
+
+## 평가 항목 대조 후 개선 (2026-10-11)
+
+구현 보완과 재실행 결과는 [개선 기록](docs/evaluation-improvements.md)에 정리한다. 과제 문항별 답변과 검증 범위를 함께 표시하며, 관측 한계를 성공 수치로 바꾸지 않는다.
