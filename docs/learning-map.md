@@ -22,7 +22,7 @@
 
 | 미션 | 게이트 | 통과 조건(측정) | 근거 실측값 |
 |---|---|---|---|
-| A6-1 | G1 엔진 검증 | gradcheck 상대오차 ≤1e-7 @float64, ε 스윕 표 | best **1.07e-10** PASS / float32 **3.74e-05** FAIL |
+| A6-1 | G1 엔진 검증 | gradcheck 상대오차 ≤1e-7 @float64, ε 스윕 표 | best **1.54e-10** PASS (Windows 실행 1.07e-10) / float32 **3.74e-05** FAIL |
 | | G2 실패 재현 | Zero init 50에폭 실패 + 원인(대칭) | loss 0.6931 고정, acc **0.50**, 0/20 시드 |
 | | G3 XOR | 100에폭 loss<0.1 **달성률**을 확률로 보고 | h4·lr0.5 **35%** → lr1.0 75% → h8 **100%** |
 | | G4 1에폭 분류 | 요구 ≥80% 와 설정 명시 | he·lr0.1 **79.17% FAIL** → he·lr0.5 **92.50%** |
@@ -33,7 +33,7 @@
 |---|---|---|---|---|---|---|
 | A6-1-T1 | 손유도 노트 | `docs/hand_derivations.md` 수식 표 | **실측**: matmul·softmax·sigmoid·브로드캐스팅·초기화 분산 보존·중앙차분 U-곡선 손유도 완료(기댓값 실수 0.54 교정 수록) | 4 | G1 | ☑ |
 | A6-1-T2 | Tensor 코어 | `src/engine/tensor.py` | **실측**: data/grad/`_backward`/`backward`/`unbroadcast`. 30줄 스모크: dΣ(AB)/dA = [11,15,11,15] 및 다중경로 누적·브로드캐스트 역합산 단위테스트 PASS | 8 | T1 | ☑ |
-| A6-1-T3 | gradcheck 도구 | `src/engine/gradcheck.py` | **실측**: rel.err ≤1e-7 @float64(E4 **1.07e-10**·15모듈 최대 **2.169e-08**), ε 스윕 표(1e-3 **4.693e-07 FAIL**, 1e-4 4.692e-09, 1e-5 **7.278e-11**, 1e-7 2.488e-09, 1e-8 3.225e-08 **PASS**), float32 불가(**3.74e-05**) | 6 | T2 | ☑ |
+| A6-1-T3 | gradcheck 도구 | `src/engine/gradcheck.py` | **실측**: rel.err ≤1e-7 @float64(E4 **1.54e-10**·15모듈 최대 **2.169e-08**), ε 스윕 표(1e-3 **4.693e-07 FAIL**, 1e-4 4.692e-09, 1e-5 **7.278e-11**, 1e-7 2.488e-09, 1e-8 3.225e-08 **PASS**), float32 불가(**3.74e-05**) | 6 | T2 | ☑ |
 | A6-1-T4 | 연산 확장 | +,−,×,÷,matmul,sum,reshape,tanh,relu,sigmoid,softmax | **실측**: 15개 연산·레이어 전수 gradcheck PASS (2026-10-11 `÷` Division 추가 — 그 전엔 `÷` 단독 검산이 없었음) + 의도적 역전파 버그 6종(`=` vs `+=` 덮어쓰기 포함, `test_intentional_bugs.py`) **6/6 탐지 PASS** | 10 | T3 | ☑ |
 | A6-1-T5 | 레이어·초기화 | `src/nn/layers.py`, `src/nn/init.py` | **실측**: Zero/Random/He/Xavier(원문 정의 √(2/(n_in+n_out))) + 참고용 `lecun_fan_in` √(1/n_in) 구현·분산 검증 (2026-10-11 정정: 이전엔 `xavier` 키가 √(1/n_in) 이었음) 및 파라미터 shape 확인 | 6 | T4 | ☑ |
 | A6-1-T6 | 옵티마이저 | SGD(+모멘텀,+WD), Adam(+편향보정,+WD) | **실측**: XOR(2-8-1) SGD lr0.1 0.5913 / SGD lr0.5 0.1155 / Adam lr0.01 0.4233 / Adam lr0.05 0.0198 / Adam lr0.10 **0.0054** (`reports/xor_init.json`) | 5 | T5 | ☑ |

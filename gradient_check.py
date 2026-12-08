@@ -74,6 +74,21 @@ def console_log_lines(payload: Dict[str, object]) -> List[str]:
         f"-> {sum(1 for i in suite.values() if i['passed'])}/{len(suite)} modules PASS"
     )
     out.append("")
+    out.append("=== Per-input log (mission section 8 format: values at the element with the largest relative error) ===")
+    for name, info in suite.items():
+        for inp, d in info["inputs"].items():
+            tag = "Pass" if d["passed"] else "Fail"
+            out.append(
+                f"  [{tag}] Layer {name}.{inp} Gradient Check - Analytic: {d['worst_analytic']:.6g}, "
+                f"Numerical: {d['worst_numerical']:.6g}, Diff: {d['rel_error']:.1e}"
+            )
+    if payload["all_layers_passed"]:
+        out.append(
+            f"All gradient checks passed! Maximum difference: {payload['max_rel_error']:.1e} < {payload['tol']:.0e} ✓"
+        )
+    else:
+        out.append(f"Some gradient checks FAILED. Maximum difference: {payload['max_rel_error']:.1e} (tol {payload['tol']:.0e})")
+    out.append("")
     out.append("=== E1 eps sweep  L = sum(sigmoid(x @ W)^2), W rel.err (global denominator) ===")
     for row in payload["eps_sweep"]["rows"]:
         out.append(f"  eps={row['eps_label']}  rel_err={row['rel_error']:.3e}  {'PASS' if row['passes_1e7'] else 'FAIL'}")

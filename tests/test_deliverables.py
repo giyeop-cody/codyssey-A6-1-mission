@@ -45,3 +45,16 @@ def test_original_mnist_optional_track_if_run():
     d = json.loads(p.read_text(encoding="utf-8"))
     assert d["summary"]["he_1ep_acc_pct"] >= 80.0
     assert d["dataset"]["n_train"] == 60000 and d["dataset"]["n_test"] == 10000
+
+
+def test_mission_section8_formats_and_readme_sections():
+    """2026-12-08 원문 갱신 §8: 검증 로그 형식, 초기화 표 형식, README 필수 섹션."""
+    vr = (REPORTS / "verification_report.md").read_text(encoding="utf-8")
+    assert "Gradient Check - Analytic:" in vr and "Numerical:" in vr and "Diff:" in vr
+    assert "All gradient checks passed! Maximum difference:" in vr
+    er = (REPORTS / "experiment_report.md").read_text(encoding="utf-8")
+    assert "| Initialization | Epoch 5 Loss | Epoch 50 Loss |" in er and "Converged?" in er
+    assert "No (Stuck" in er
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for heading in ("프로젝트 개요", "설치 방법", "실행 방법", "모듈 구조", "사용 예시", "실험 결과 요약"):
+        assert heading in readme, heading

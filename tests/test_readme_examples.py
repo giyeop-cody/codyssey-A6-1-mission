@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 
 def _python_blocks() -> list[str]:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    section = text[text.index("## 5. 모듈 사용 예시"): text.index("## 6.")]
+    section = text[text.index("## 5. 사용 예시"): text.index("## 6.")]
     return re.findall(r"```python\n(.*?)```", section, flags=re.S)
 
 

@@ -30,6 +30,14 @@ Biases start at 0 in every run. Seeds and all hyper-parameters live in `config.p
 | `random` | `1.0399` | `0.4565` | `0.1008` | `0.0556` | `51` | `19/20` | `96.2%` |
 | `he` | `0.8113` | `0.4949` | `0.0773` | `0.0236` | `45` | `20/20` | `100.0%` |
 
+Same runs in the mission's section-8 result-example format (`Epoch k Loss` = 20-seed mean loss of the k-th epoch, `losses[k-1]`):
+
+| Initialization | Epoch 5 Loss | Epoch 50 Loss | Epoch 100 Loss | Converged? |
+| --- | --- | --- | --- | --- |
+| Zero Init | `0.6931` | `0.6931` | `0.6931` | No (Stuck, 0/20 seeds < 0.1) |
+| Random Init | `0.6035` | `0.1008` | `0.0556` | Yes (mean < 0.1 at epoch 51, 19/20 seeds) |
+| He Init | `0.6105` | `0.0773` | `0.0236` | Yes (mean < 0.1 at epoch 45, 20/20 seeds) |
+
 ### 3-2. load_digits, 1 epoch (45 steps)
 
 | Init | Loss step 1 | Loss step 45 | Test acc `lr=0.1` | Test acc `lr=0.5` |
@@ -57,7 +65,7 @@ Biases start at 0 in every run. Seeds and all hyper-parameters live in `config.p
 
 | Gate | Criterion (mission text) | Measured | Verdict |
 | --- | --- | --- | --- |
-| G1 | Gradient check, all layers rel. err `< 1e-7` (`eps=1e-5`) | max `2.169e-08` over 15 modules; eps sweep `1e-05`: `7.278e-11`; float64 `1.07e-10` vs float32 `3.74e-05` | **PASS** |
+| G1 | Gradient check, all layers rel. err `< 1e-7` (`eps=1e-5`) | max `2.169e-08` over 15 modules; eps sweep `1e-05`: `7.278e-11`; float64 `1.54e-10` vs float32 `3.74e-05` | **PASS** |
 | G2 | Zero init: no loss decrease after 50 epochs | `0.6931 -> 0.6931 -> 0.6931`, `0/20` | **PASS** |
 | G3 | He init XOR: loss `< 0.1` or acc `>= 95%` within 100 epochs | `2-8-1` `lr=1.0`: `20/20` seeds, mean `0.0236` (smaller `2-4-1` `lr=0.5`: `7/20`) | **PASS** |
 | G4 | MNIST (small) 1 epoch `>= 80%` | load_digits He `lr=0.5`: `92.50%`; original MNIST He: `93.76%` | **PASS** |

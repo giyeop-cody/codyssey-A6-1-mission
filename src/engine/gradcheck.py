@@ -110,9 +110,18 @@ def gradcheck_tensor(
         num = numerical_gradient(scalar_fn, arrays[idx], eps=eps)
         err = relative_error(analytic, num)
         max_err = max(max_err, err)
+        # Element with the largest relative error: its analytic / numerical values are what the
+        # verification log prints ("Analytic: ..., Numerical: ..., Diff: ...", mission section 8).
+        a64 = np.asarray(analytic, dtype=np.float64)
+        n64 = np.asarray(num, dtype=np.float64)
+        elem_err = np.abs(a64 - n64) / np.maximum(np.maximum(np.abs(a64), np.abs(n64)), GRADCHECK_FLOOR)
+        worst = np.unravel_index(int(np.argmax(elem_err)), elem_err.shape) if elem_err.size else ()
         details[name] = {
             "shape": list(analytic.shape),
             "rel_error": err,
+            "worst_index": [int(i) for i in worst],
+            "worst_analytic": float(a64[worst]) if elem_err.size else 0.0,
+            "worst_numerical": float(n64[worst]) if elem_err.size else 0.0,
             "max_abs_diff": float(np.max(np.abs(analytic - num))),
             "grad_norm": float(np.linalg.norm(analytic)),
             "passed": bool(err <= tol),

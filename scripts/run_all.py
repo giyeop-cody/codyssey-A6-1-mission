@@ -401,6 +401,22 @@ def _write_master_experiment_report(
         )
     lines += [
         "",
+        "Same runs in the mission's section-8 result-example format (`Epoch k Loss` = 20-seed mean loss of the k-th epoch, `losses[k-1]`):",
+        "",
+        "| Initialization | Epoch 5 Loss | Epoch 50 Loss | Epoch 100 Loss | Converged? |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for key, name in (("zero_relu_h8", "Zero Init"), ("random_relu_h8", "Random Init"), ("he_relu_h8", "He Init")):
+        c = four[key]["mean_curve"]
+        h = _hit(c)
+        n_ok = four[key]["loss_lt_0_1_count"]
+        if abs(c[49] - c[0]) < 1e-6:
+            verdict = f"No (Stuck, {n_ok}/20 seeds < 0.1)"
+        else:
+            verdict = f"Yes (mean < 0.1 at epoch {h}, {n_ok}/20 seeds)" if h else f"Partly ({n_ok}/20 seeds < 0.1)"
+        lines.append(f"| {name} | `{c[4]:.4f}` | `{c[49]:.4f}` | `{c[99]:.4f}` | {verdict} |")
+    lines += [
+        "",
         "### 3-2. load_digits, 1 epoch (45 steps)",
         "",
         "| Init | Loss step 1 | Loss step 45 | Test acc `lr=0.1` | Test acc `lr=0.5` |",

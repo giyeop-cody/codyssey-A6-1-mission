@@ -4,7 +4,12 @@
 
 # A6-1 — AI의 속 엔진(두뇌)을 내 손으로 직접 만들어보기 (NumPy AutoGrad & Mini DL Framework)
 
+## 0. 프로젝트 개요
+
 외부 딥러닝 프레임워크(PyTorch, TensorFlow) 없이 **오직 NumPy(`float64`)만으로** 동적 계산 그래프 기반 자동 미분 엔진(`Tensor`), 신경망 레이어(`Linear`, `ReLU`, `Sigmoid`, `Softmax`, `Tanh`, `LeakyReLU`, `ELU`, `Dropout`), 손실 함수(`MSELoss`, `BCELoss`, `CrossEntropyLoss`), 최적화기(`SGD`, `Adam`), 수치 미분 검증기(`gradient_check.py`)를 밑바닥부터 구현하고, **XOR 비선형 분리**와 **MNIST 소형판(`load_digits`, G4 판정) + 원본 MNIST(선택 트랙)** 다중 분류로 검증한 미션 레포지토리다.
+
+- **목적**: 딥러닝 프레임워크 내부(계산 그래프·연쇄 법칙·초기화)를 직접 만들고, *구현 → 검증(gradient check) → 실험(초기화 비교)* 순서로 "학습이 왜 실패하는가"를 진단할 수 있게 한다.
+- **구조 한눈에 보기**: `core`(`src/engine` — Tensor·AutoGrad·gradcheck) 위에 `nn`(`src/nn` — 초기화·레이어·손실)이 올라가고, `optim`(`src/nn/optims.py` — SGD·Adam)은 `Tensor` 의 `data`/`grad` 만 읽고 쓴다. 자세한 의존 관계는 [§3-1](#3-1-모듈-구조--core--nn--optim-의존-관계).
 
 ---
 
@@ -14,7 +19,7 @@
 
 | 게이트 | 검증 항목 (판정 기준) | 실측 결과 (`reports/*.json`) | 상태 |
 | --- | --- | --- | --- |
-| **G1** | 수치 미분(`eps=1e-5`, `float64`) vs 역전파 상대오차 `<= 1e-7` (모든 연산·레이어) | 15개 모듈(`+ - * /`, `matmul`, 레이어 7종, Dropout, 손실 3종, MLP) 최대 상대오차 **`2.169e-08`**, E1 `eps=1e-05` **`7.278e-11`**, `float64` 최선 **`1.07e-10`** vs `float32` 최선 **`3.74e-05`**, 의도적 역전파 버그 **6/6** 탐지 | **PASS** |
+| **G1** | 수치 미분(`eps=1e-5`, `float64`) vs 역전파 상대오차 `<= 1e-7` (모든 연산·레이어) | 15개 모듈(`+ - * /`, `matmul`, 레이어 7종, Dropout, 손실 3종, MLP) 최대 상대오차 **`2.169e-08`**, E1 `eps=1e-05` **`7.278e-11`**, `float64` 최선 **`1.54e-10`** vs `float32` 최선 **`3.74e-05`**, 의도적 역전파 버그 **6/6** 탐지 | **PASS** |
 | **G2** | Zero Initialization 50 Epoch 학습 실패 재현 + 원인(대칭성) 분리 | `L@0 = 0.6931` -> `L@50 = 0.6931` -> `L@100 = 0.6931` (`acc = 50.0%`), `‖dW1‖ = 0.00e+00`, 20시드 수렴 **`0/20`**; 상수 초기화(0.5) 대조군: 기울기는 0이 아닌데(tanh `2.83e-03`) 은닉 열 차이 `0.0` 유지 → 정확도 75% 상한 | **PASS** |
 | **G3** | He Initialization XOR 100 Epoch 내 `Loss < 0.1` (또는 정확도 `>= 95%`) | `2-8-1 ReLU, lr=1.0`: 20시드 **`100%`** (`mean_L100=0.0236`, `acc=100.0%`). 원문이 폭·lr 을 정하지 않으므로 다른 설정도 공개: `h4 lr0.5` **`35%`** (`0.2102`), `h4 lr1.0` **`75%`** (`0.1335`) | **PASS** |
 | **G4** | MNIST(소형) 1 Epoch 테스트 정확도 `>= 80%` + 설정 명시 | `load_digits` `64->64->10`, `batch=32`(45 iters): `zero` **`10.28%`**, `he (lr=0.1)` **`79.17%`** (미달) vs `he (lr=0.5)` **`92.50%`** (**PASS**), 5 Epochs+wd **`97.22%`**. 원본 MNIST(60k/10k) `784->128->10`, lr=0.1: He **`93.76%`** | **PASS** |
@@ -69,28 +74,60 @@ codyssey-A6-1-mission/
 └── tests/                           # 게이트·엔진·버그 변이·산출물·레포 규칙 테스트 (pytest)
 ```
 
+### 3-1. 모듈 구조 — core / nn / optim 의존 관계
+
+원문 §8 의 `core/nn/optim` 은 이 레포에서 아래 파일에 대응한다. 화살표는 *import 하는 쪽 → import 되는 쪽* 이다(순환 의존 없음).
+
+| 계층 | 파일 | 역할 | 의존하는 것 |
+| --- | --- | --- | --- |
+| **core** | `src/engine/tensor.py` | `Tensor`(`data`, `grad`, `_backward`), 사칙연산·`matmul`·활성화 연산, `backward()`(위상 정렬 + 연쇄 법칙), `unbroadcast` | NumPy 만 |
+| **core** (검증) | `src/engine/gradcheck.py` | 중앙차분 수치 미분, 상대오차, 전체 검증 스위트 | `tensor`, (스위트가 검사 대상으로) `nn.layers`·`nn.losses` |
+| **nn** | `src/nn/init.py` | Zero / Random / He / Xavier (+ LeCun) 초기화 | NumPy 만 |
+| **nn** | `src/nn/layers.py` | `Linear`, `ReLU`, `Sigmoid`, `Softmax`, `Tanh`, `LeakyReLU`, `ELU`, `Dropout`, `Sequential`, `MLP` | `core.tensor`, `nn.init` |
+| **nn** | `src/nn/losses.py` | `MSELoss`, `BCELoss`, `CrossEntropyLoss` | `core.tensor` |
+| **optim** | `src/nn/optims.py` | `SGD`(+Momentum, +Weight Decay), `Adam`(+Bias Correction, +Weight Decay) | `core.tensor` (파라미터의 `data`/`grad` 만 사용) |
+
+```text
+          examples/*.py · gradient_check.py · scripts/run_all.py
+                 │                │                 │
+                 ▼                ▼                 ▼
+   optim (nn/optims.py)    nn (layers · losses)   core.gradcheck
+                 │           │          │              │
+                 │           ▼          │              │
+                 │       nn/init.py     │              │
+                 ▼                      ▼              ▼
+              core (engine/tensor.py: Tensor · backward · unbroadcast) ── NumPy
+```
+
+- 학습 한 스텝의 흐름: `optimizer.zero_grad()` → `model(x)` (nn 이 core 연산으로 그래프 생성) → `loss.backward()` (core 가 연쇄 법칙으로 각 파라미터 `grad` 채움) → `optimizer.step()` (optim 이 `data -= f(grad)`).
+- `src/{tensor,autograd,layer,optimizer}.py` 는 원문 §2-1 의 모듈 이름으로 같은 객체를 다시 내보내는 별칭이다.
+
 ---
 
 ## 4. 설치 및 실행 방법
 
+### 설치 방법
+
 ```bash
-# 0. Python 3.10+ (검증 환경: Python 3.13, NumPy 2.3)
+# Python 3.10+ (원문 §6). 검증 환경: Linux Python 3.12 / NumPy 1.26, Windows·Python 3.13 / NumPy 2.x
 python3 -m venv .venv && source .venv/bin/activate
-
-# 1. 의존성 설치
 pip install -r requirements.txt
+```
 
-# 2. 전체 실험·그래프·리포트·게이트 일괄 생성 (약 30초, 원본 MNIST 다운로드 포함)
+### 실행 방법 (순서대로)
+
+```bash
+# 1. 전체 실험·그래프·리포트·게이트 일괄 생성 (약 30초, 원본 MNIST 다운로드 포함)
 python3 scripts/run_all.py
 
-# 3. 개별 실행
+# 2. 개별 실행 (원하는 것만)
 python3 gradient_check.py        # G1: 15개 모듈 수치 미분 검증 → reports/verification_report.md
 python3 examples/xor.py          # G2, G3: Zero 실패 재현·대칭성 대조군·20시드 수렴
 python3 examples/digits.py       # G4, 보너스: load_digits 1에폭 + 정규화·활성화 실험
 python3 examples/mnist.py        # 선택: 원본 MNIST 1에폭 (인터넷 필요, 없으면 건너뜀)
 python3 examples/demo_zero_init.py   # 1초 시연: Zero/Random/He 의 loss·‖dW1‖·은닉 열 차이
 
-# 4. 검증
+# 3. 검증
 MISSION_STRICT=1 python3 -m pytest -q
 python3 scripts/check_mission.py
 python3 scripts/check_requirements.py
@@ -115,7 +152,7 @@ python3 scripts/cross_check_readme.py
 
 ---
 
-## 5. 모듈 사용 예시 (API)
+## 5. 사용 예시 (Tensor 생성 → 연산 → backward, 모듈 API)
 
 아래 코드 블록은 `tests/test_readme_examples.py` 가 그대로 실행해 검증한다.
 
@@ -187,7 +224,10 @@ print(f"{float(loss.data):.4f}")
 
 ---
 
-## 6. 실험 결과 및 핵심 분석
+## 6. 실험 결과 요약 및 핵심 분석
+
+**요약** — ① Gradient Check: 15개 모듈 모두 상대오차 `<= 1e-7` 로 **통과**(최대 `2.169e-08`). ② 초기화: **Zero** 는 대칭성 때문에 50·100 에폭 후에도 Loss `0.6931` 에서 멈춰 **수렴 실패**, **Random** N(0,1) 은 XOR 에서는 수렴하지만 fan-in 이 큰 MNIST 에서 초기 Loss 가 폭주(첫 스텝 `109.9386`)해 느리고, **He** 는 ReLU 에 맞춘 분산으로 XOR 20시드 모두 100 에폭 안에 Loss `< 0.1`, MNIST 1 에폭 정확도 `>= 80%` 를 달성했다.
+
 
 ### 6-1. 수치 미분(Gradient Checking) 검증 (G1) — [`reports/verification_report.md`](reports/verification_report.md)
 
@@ -197,7 +237,7 @@ print(f"{float(loss.data):.4f}")
 
 - **모듈별 (`eps=1e-5`)**: `BroadcastAddMulSub` `8.059e-09` / `Division` `2.797e-09` / `MatMul` `1.390e-09` / `Linear` `2.169e-08` / `ReLU` `2.024e-11` / `Sigmoid` `4.829e-10` / `Tanh` `6.905e-09` / `LeakyReLU` `1.329e-09` / `ELU` `4.943e-10` / `Softmax` `5.703e-09` / `Dropout` `1.894e-10` / `MSELoss` `8.796e-10` / `BCELoss` `2.493e-10` / `CrossEntropyLoss` `2.988e-09` / `MLP_EndToEnd` `8.304e-09`
 - **`eps` 스윕 U-곡선 (E1, 절단오차 $O(\varepsilon^2)$ vs 반올림오차 $O(\varepsilon_m/\varepsilon)$)**: `1e-03` `4.693e-07` (FAIL) -> `1e-04` `4.692e-09` -> **`1e-05` `7.278e-11` (최적)** -> `1e-06` `3.926e-10` -> `1e-07` `2.488e-09` -> `1e-08` `3.225e-08`
-- **`float64` vs `float32` (E4)**: `float64` 최선 **`1.07e-10`** (`eps=1e-05`), `float32` 최선 **`3.74e-05`** (`eps=1e-02`) — `float32` 로는 어떤 `eps` 에서도 `1e-7` 불가.
+- **`float64` vs `float32` (E4)**: `float64` 최선 **`1.54e-10`** (`eps=1e-05`; BLAS 구현에 따라 `1e-10` 자릿수에서 달라진다 — 이전 Windows 실행 `1.07e-10`), `float32` 최선 **`3.74e-05`** (`eps=1e-02`) — `float32` 로는 어떤 `eps` 에서도 `1e-7` 불가.
 - **의도적 버그 6종 탐지 (E0)**: bias 축소 shape 오류, dW 부호, ReLU 마스크 반전, MSE `1/N` 누락, Softmax 대각만, **`grad = ...` (누적 `+=` 대신 덮어쓰기)** → 모두 상대오차 `> 1e-7` 로 잡힘(정상 구현 `4.17e-10`).
 - *정정 기록*: CrossEntropy 를 clip 없는 log-softmax 로 바꾼 뒤 CE 상대오차가 `5.224e-10` → `2.988e-09` 로 커졌다. 손실값이 커지면서(clip 이 사라짐) 중앙차분의 반올림 오차가 커진 것이며 기준(`1e-7`) 대비 30배 이상 여유가 있다.
 
@@ -205,11 +245,11 @@ print(f"{float(loss.data):.4f}")
 
 ![Zero vs Random vs He](figures/fig5_init_comparison_zero_random_he.png)
 
-| 초기화 (XOR `2-8-1` ReLU, lr=1.0, 20시드) | Loss @1 | @10 | @50 | @100 | 100에폭 Loss<0.1 |
-| --- | --- | --- | --- | --- | --- |
-| `zero` | `0.6931` | `0.6931` | `0.6931` | `0.6931` | `0/20` |
-| `random` N(0,1) | `1.0399` | `0.4565` | `0.1008` | `0.0556` | `19/20` |
-| `he` N(0, sqrt(2/n_in)) | `0.8113` | `0.4949` | `0.0773` | `0.0236` | `20/20` |
+| 초기화 (XOR `2-8-1` ReLU, lr=1.0, 20시드 평균) | Loss @1 | @5 | @10 | @50 | @100 | Converged? (100에폭 Loss<0.1) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `zero` | `0.6931` | `0.6931` | `0.6931` | `0.6931` | `0.6931` | **No (Stuck)** `0/20` |
+| `random` N(0,1) | `1.0399` | `0.6035` | `0.4565` | `0.1008` | `0.0556` | Yes, 평균이 51 에폭에 0.1 아래 · `19/20` |
+| `he` N(0, sqrt(2/n_in)) | `0.8113` | `0.6105` | `0.4949` | `0.0773` | `0.0236` | Yes, 평균이 45 에폭에 0.1 아래 · `20/20` |
 
 1. **Zero 는 완전히 실패한다 (G2)**: $W=0$ 이면 $\hat y = \sigma(0) = 0.5$, $L = \ln 2 = 0.6931$. 역전파에서 $\delta_1 = \delta_2 W_2^\top \odot \phi'(z_1) = 0$ ($W_2 = 0$) 이므로 $\nabla_{W_1} L = 0$, 출력 편향도 양성 2·음성 2 의 기울기가 상쇄되어 0 → 50·100 에폭 후에도 `0.6931`, 정확도 `50.0%`, 20시드 `0/20`.
 2. **진짜 원인은 대칭성이다 (대조군)**: "기울기가 0 이라서" 와 "모든 뉴런이 같아서" 를 분리하려고 모든 가중치를 **0.5 로 같게** 초기화했다. 기울기는 0 이 아니고(tanh 최소 `‖dW1‖ = 2.83e-03`) 손실도 줄지만(1000 에폭 후 `0.4852`), 은닉 8개의 열 차이는 끝까지 `0.0` → 8개가 1개처럼 움직여 정확도 `75%` 에서 막힌다. Random/He 는 서로 다른 값으로 시작해 이 대칭을 처음부터 깬다.
@@ -256,10 +296,17 @@ print(f"{float(loss.data):.4f}")
 - `report/` 는 `reports/*.md` 의 사본이다(원문 §2-1 경로 호환).
 
 
-## 평가 항목 대조 후 개선 (2026-10-11)
+## 8. 개발 환경 · 제약 사항 준수 (원문 §6·§7)
 
-구현 보완과 재실행 결과는 [개선 기록](docs/evaluation-improvements.md)에 정리한다. 과제 문항별 답변과 검증 범위를 함께 표시하며, 관측 한계를 성공 수치로 바꾸지 않는다.
+| 원문 | 이 레포 |
+| --- | --- |
+| Python 3.10 이상 | 3.10+ 문법만 사용, 의존성은 `requirements.txt`. Python 3.12·3.13 에서 실행 확인 |
+| 실제 구현은 NumPy 만 (PyTorch·TensorFlow 금지) | `src/` 의 import 는 NumPy·표준 라이브러리·`config.py` 뿐이다. `torch`/`tensorflow` import 0건 |
+| 데이터 로더 직접 구현 (`torch.utils.data` 금지) | `examples/digits.py`·`examples/mnist.py` 가 `rng.permutation` 으로 셔플하고 `for start in range(0, N, batch_size)` 로 미니배치를 직접 자른다 |
+| 외부 데이터셋은 UBYTE/CSV 를 직접 파싱 (다운로드는 `urllib`/`gzip` 허용) | `examples/mnist.py` 가 `urllib.request` 로 받고 `gzip` 으로 풀어 IDX 헤더를 `struct.unpack` → `np.frombuffer` 로 직접 파싱 |
+| (부록) `load_digits()` 사용 시 NumPy 배열로 변환해 사용 | `sklearn.datasets.load_digits` 는 *데이터 출처*로만 쓰고 즉시 NumPy `float64` 배열로 바꾼다. sklearn 은 `train_test_split`(층화 분할)에만 쓰며, 모델·미분·학습·배치 로직에는 쓰지 않는다 |
 
-## 2026-10-11 원문 재검증
+## 9. 검증·개선 기록
 
-[독립 재검증 기록](docs/independent-reverification.md). 미검증/원문 충돌이 남아 전체 충족 판정과 커밋·푸시는 보류했다.
+- [평가 항목 대조 후 개선](docs/evaluation-improvements.md) · [독립 재검증 기록](docs/independent-reverification.md) · [재현 절차](docs/reproduce-verification.md)
+- 2026-12-08: 원문 갱신(§6 개발 환경, §7 제약 사항, §8 결과 예시) 반영 — README 필수 섹션(개요·설치·실행·모듈 구조·사용 예시·실험 결과 요약), 검증 로그의 `Analytic / Numerical / Diff` 형식, 실험 리포트의 `Epoch 5 / 50 Loss · Converged?` 표를 추가했다.

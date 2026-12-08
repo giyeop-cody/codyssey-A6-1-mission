@@ -26,7 +26,7 @@
 | `MSELoss` | `pred` (8.80e-10) | `8.796e-10` | `<= 1e-07` | **PASS** |
 | `BCELoss` | `probs` (2.49e-10) | `2.493e-10` | `<= 1e-07` | **PASS** |
 | `CrossEntropyLoss` | `logits` (2.99e-09) | `2.988e-09` | `<= 1e-07` | **PASS** |
-| `MLP_EndToEnd` | `X` (8.30e-09), `W1` (2.15e-09), `b1` (7.35e-10), `W2` (4.04e-10), `b2` (6.98e-11) | `8.304e-09` | `<= 1e-07` | **PASS** |
+| `MLP_EndToEnd` | `X` (8.30e-09), `W1` (2.15e-09), `b1` (2.57e-09), `W2` (4.04e-10), `b2` (2.39e-10) | `8.304e-09` | `<= 1e-07` | **PASS** |
 | `Division` | `numerator` (4.44e-10), `denominator_1d` (2.80e-09), `rdiv_col` (2.07e-10) | `2.797e-09` | `<= 1e-07` | **PASS** |
 
 ## 3. Step-Size (`eps`) Sweep: Truncation Error vs Round-Off Error (E1)
@@ -39,7 +39,7 @@ Centered finite-difference total error follows $E(\varepsilon) \approx \frac{\va
 | `1e-04` | `4.692e-09` | `4.764e-09` | `2.587e-10` | `PASS` |
 | `1e-05` | `7.278e-11` | `7.278e-11` | `1.009e-10` | `PASS` |
 | `1e-06` | `3.926e-10` | `1.122e-09` | `4.976e-10` | `PASS` |
-| `1e-07` | `2.488e-09` | `7.486e-09` | `3.509e-09` | `PASS` |
+| `1e-07` | `2.488e-09` | `7.486e-09` | `7.073e-09` | `PASS` |
 | `1e-08` | `3.225e-08` | `1.348e-07` | `9.777e-08` | `PASS` |
 
 ## 4. Precision Comparison: `float64` vs `float32` (E4)
@@ -49,10 +49,10 @@ Centered finite-difference total error follows $E(\varepsilon) \approx \frac{\va
 | `1e-02` | `1.56e-05` | `3.74e-05` | `8.22e-05` |
 | `1e-03` | `1.56e-07` | `5.55e-04` | `6.67e-04` |
 | `1e-04` | `1.55e-09` | `3.98e-03` | `8.01e-03` |
-| `1e-05` | `1.07e-10` | `2.72e-02` | `5.92e-02` |
-| `1e-06` | `1.42e-09` | `5.37e-01` | `9.91e-01` |
+| `1e-05` | `1.54e-10` | `2.72e-02` | `5.92e-02` |
+| `1e-06` | `1.83e-09` | `5.37e-01` | `9.91e-01` |
 
-- **`float64` Best**: `1.07e-10` at `eps=1e-05` (passes `<= 1e-7` at `1e-4 .. 1e-8`).
+- **`float64` Best**: `1.54e-10` at `eps=1e-05` (passes `<= 1e-7` at `1e-4 .. 1e-8`).
 - **`float32` Best**: `3.74e-05` at `eps=1e-02` (catastrophic cancellation prevents reaching `1e-7` at any `eps`).
 
 ## 5. Intentional Backward Bug Mutation Detection (E0)
