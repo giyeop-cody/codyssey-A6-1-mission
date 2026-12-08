@@ -1,0 +1,11 @@
+data/
+*.csv
+!reports/*.csv
+*.npy
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+.pytest_cache/
+# reports/*.csv 는 '숫자의 출처'라 예외 추적.
+# figures/ · reports/ · report/ 는 제출물 → 추적한다(클론 직후 pytest 가 그 상태로 돈다).
