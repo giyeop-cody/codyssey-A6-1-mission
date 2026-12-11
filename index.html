@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A6-1 NumPy AutoGrad 엔진 — 발표 자료</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2128; --line:#30363d;
+    --fg:#e6edf3; --muted:#9aa4b1; --accent:#58a6ff;
+    --good:#3fb950; --warn:#d29922; --bad:#f85149;
+  }
+  *{box-sizing:border-box; min-width:0}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg)}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    line-height:1.62; -webkit-text-size-adjust:100%;
+  }
+  .deck{position:fixed; inset:0; overflow:hidden}
+  .slide{
+    position:absolute; inset:0; display:none;
+    overflow-y:auto; overflow-x:hidden;
+    padding:clamp(16px,3vw,40px) clamp(14px,4vw,56px) 76px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .slide.active{display:block}
+  .wrap{max-width:1080px; margin:0 auto}
+
+  h1{font-size:clamp(24px,3.2vw,44px); line-height:1.22; margin:0 0 .35em; font-weight:800; letter-spacing:-.01em}
+  h2{font-size:clamp(19px,2.2vw,30px); margin:0 0 .55em; font-weight:800; color:var(--accent); line-height:1.25}
+  h3{font-size:clamp(14px,1.25vw,18px); margin:0 0 .45em; font-weight:700}
+  p,li{font-size:clamp(13px,1.15vw,17px); margin:.45em 0}
+  ul,ol{padding-left:1.2em; margin:.5em 0}
+  li{margin:.3em 0}
+  .sub{color:var(--muted); font-size:clamp(12px,1.05vw,16px)}
+  code{background:#21262d; padding:.1em .38em; border-radius:4px; font-size:.92em; color:#79c0ff; word-break:break-word}
+  .good{color:var(--good)} .warn{color:var(--warn)} .bad{color:var(--bad)} .mute{color:var(--muted)}
+
+  .grid{display:grid; gap:clamp(10px,1.3vw,18px)}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:clamp(10px,1.3vw,18px)}
+  .card .k{font-size:clamp(10px,.9vw,12px); color:var(--muted); text-transform:uppercase; letter-spacing:.07em}
+  .card .v{font-size:clamp(18px,2.2vw,32px); font-weight:800; line-height:1.15; margin:.1em 0}
+  .card .n{font-size:clamp(11px,.95vw,14px); color:var(--muted)}
+
+  /* 표: 넘침 방지 — 셀 줄바꿈 허용 + 컨테이너 스크롤 */
+  .tbl{width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; margin:.5em 0}
+  table{border-collapse:collapse; width:100%; font-size:clamp(11px,.95vw,14px)}
+  th,td{border-bottom:1px solid var(--line); padding:.42em .55em; text-align:right; white-space:normal; word-break:keep-all}
+  th{color:var(--muted); font-weight:600; border-bottom:2px solid var(--line); white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  tbody tr:hover{background:var(--panel2)}
+  .hl td{background:rgba(88,166,255,.12)}
+
+  /* 그림 */
+  .figs{display:grid; gap:clamp(12px,1.6vw,20px); grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); margin:.6em 0}
+  .fig{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; overflow:hidden}
+  .fig img{display:block; width:100%; height:auto; border-radius:6px; background:#fff}
+  .fig .t{font-size:clamp(11px,.95vw,13px); color:var(--accent); font-weight:700; margin:8px 0 4px}
+  .fig .d{font-size:clamp(11px,.92vw,13px); color:var(--muted); line-height:1.55}
+
+  /* 그림 해설 박스 */
+  .explain{background:linear-gradient(180deg,#151b23,#12171e); border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:clamp(10px,1.2vw,16px); margin:.6em 0}
+  .explain h3{color:var(--accent); margin-bottom:.4em}
+  .explain table{font-size:clamp(11px,.92vw,13.5px)}
+  .explain th, .explain td{padding:.32em .5em}
+
+  .kv{display:grid; grid-template-columns:auto 1fr; gap:.25em .8em; font-size:clamp(12px,1vw,15px)}
+  .kv b{color:var(--muted); font-weight:600; white-space:nowrap}
+
+  pre{background:#0b0f14; border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; margin:.5em 0}
+  pre code{background:none; padding:0; color:#c9d1d9; font-size:clamp(10px,.88vw,13px); line-height:1.55; white-space:pre}
+
+  .flow{display:flex; flex-direction:column; gap:5px; align-items:stretch; font-size:clamp(11px,.95vw,14px)}
+  .flow .box{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:.5em .8em; text-align:center}
+  .flow .arrow{color:var(--muted); text-align:center; font-size:.9em}
+  .row4{display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:6px}
+
+  .tag{display:inline-block; font-size:clamp(9px,.8vw,11px); padding:.12em .5em; border-radius:99px; border:1px solid var(--line); color:var(--muted); margin-left:.4em; vertical-align:middle}
+  .tag.ok{border-color:var(--good); color:var(--good)}
+  .tag.no{border-color:var(--bad); color:var(--bad)}
+
+  .center{text-align:center}
+
+  footer{
+    position:fixed; bottom:0; left:0; right:0; z-index:20;
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    padding:7px clamp(10px,3vw,20px); font-size:11px; color:var(--muted);
+    background:rgba(13,17,23,.94); border-top:1px solid var(--line);
+    backdrop-filter:blur(6px);
+  }
+  footer .hint{opacity:.8}
+  .prog{position:fixed; top:0; left:0; height:3px; background:var(--accent); transition:width .2s; z-index:21}
+
+  @media (max-width:640px){
+    .slide{padding-bottom:84px}
+    table{font-size:11.5px}
+    th,td{padding:.35em .4em}
+    footer .hint{display:none}
+  }
+  @media print{
+    html,body{background:#fff; color:#111}
+    .deck{position:static; overflow:visible}
+    .slide{position:static; display:block!important; overflow:visible; page-break-after:always; padding:14mm 12mm}
+    .prog,footer{display:none}
+    .card,.fig,.explain{background:#f7f8fa; border-color:#d0d7de}
+    h2,.explain h3{color:#0b57d0}
+    code{background:#eaeef2; color:#0a3069}
+    pre{background:#f6f8fa}
+    th,td{border-color:#d0d7de}
+  }
+</style>
+</head>
+<body>
+<div class="prog" id="prog"></div>
+<div class="deck" id="deck">
+
+<!-- ══════════ 1. 표지 ══════════ -->
+<section class="slide active">
+  <div class="wrap" style="padding-top:6vh">
+    <p class="sub" style="letter-spacing:.14em;text-transform:uppercase;margin-bottom:.6em">Codyssey A6-1 · AI/SW 심화</p>
+    <h1>NumPy AutoGrad 엔진</h1>
+    <p class="sub" style="font-size:clamp(15px,1.5vw,21px); margin-top:.3em">
+      프레임워크 없이 자동 미분 엔진을 직접 만들고,<br>
+      <strong style="color:var(--fg)">검증과 실험으로 학습 실패 원인을 진단</strong>
+    </p>
+    <div class="grid g3" style="margin-top:2em">
+      <div class="card"><div class="k">모듈</div><div class="v">15</div><div class="n">gradcheck 전수 · 최대 2.169e-08</div></div>
+      <div class="card"><div class="k">게이트</div><div class="v good">4 / 4</div><div class="n">G1 무결성 · G2 실패 · G3 수렴 · G4 분류</div></div>
+      <div class="card"><div class="k">테스트</div><div class="v good">26</div><div class="n">passed · skip 0</div></div>
+    </div>
+    <p class="sub" style="margin-top:2em">← → 또는 Space 로 이동 · <span class="mute">F 전체화면 · P 인쇄(PDF)</span></p>
+  </div>
+</section>
+
+<!-- ══════════ 2. 미션 소개 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>미션 소개</h2>
+    <p>딥러닝 모델의 학습 실패는 대부분 보이지 않는 수학적 오류나 초기 설정의 미세한 차이에서 생깁니다. 핵심은 <strong>모델 성능</strong>이 아니라 <strong>학습이 왜 실패하는지 숫자로 증명하는 것</strong>입니다.</p>
+    <div class="grid g2" style="margin-top:1em">
+      <div class="card">
+        <h3>요구 사항</h3>
+        <ul>
+          <li>Tensor(`data`, `grad`, `_backward`) + `backward()` 연쇄 법칙</li>
+          <li>사칙연산(`+ - * /`)·MatMul 순전파/역전파</li>
+          <li>수치 미분 `ε=1e-5` 상대오차 `&lt;= 1e-7` 검증</li>
+          <li>Linear, ReLU, Sigmoid, Softmax 모듈화</li>
+          <li>Zero / Random / He / Xavier 초기화</li>
+          <li>SGD 및 Adam 옵티마이저</li>
+          <li>XOR 문제 해결 및 MNIST 분류</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>최종 결과물</h3>
+        <ul>
+          <li><strong>프레임워크 소스</strong> — tensor, autograd, layer, optimizer 모듈</li>
+          <li><strong>검증 리포트</strong> — gradient_check 실행 로그</li>
+          <li><strong>실험 리포트</strong> — Zero vs Random vs He 그래프 + 분석</li>
+          <li><strong>README</strong> — 구조 · 설치/실행 · 모듈별 사용 예시</li>
+          <li><strong>학습 스크립트</strong> — XOR / MNIST 분류 코드</li>
+        </ul>
+        <p class="sub" style="margin-top:.7em">학습 흐름은 <em>구현 → 검증 → 실험</em> 3단계입니다. 이 발표는 요구 항목을 <em>어디서</em> 확인할 수 있는지까지 제시합니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 3. 왜 어려운가 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>왜 어려운가 — 학습 실패는 보이지 않는 곳에서</h2>
+    <div class="grid g2">
+      <div class="card">
+        <h3>네 가지 난점</h3>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>난점</th><th>수치</th><th>의미</th></tr></thead>
+            <tbody>
+              <tr><td>대칭성</td><td class="bad">0.6931 고정</td><td>모든 뉴런이 같은 값을 학습</td></tr>
+              <tr><td>정밀도</td><td class="bad">3.74e-05</td><td>float32 로는 1e-7 불가</td></tr>
+              <tr><td>설정 의존</td><td>35% vs 100%</td><td>He 도 설정 없이는 보장 없음</td></tr>
+              <tr><td>학습률 의존</td><td>79.17% vs 92.50%</td><td>1 Epoch 기준은 lr 과 함께</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub">그래서 이 제출물은 모델 성능보다 <strong>비교 기준을 세우는 것</strong>에서 시작합니다.</p>
+      </div>
+      <div class="card">
+        <h3>이 레포의 출발점</h3>
+        <p class="sub">대부분의 제출물은 <strong>잘 나온 숫자</strong>를 보여줍니다. 이 레포는 다르게 시작합니다.</p>
+        <p style="font-size:clamp(15px,1.4vw,20px); font-weight:700; margin:.6em 0">"Zero Initialization은 기울기가 0이라서 실패하는 것이 아니다.<br>모든 뉴런이 같아서 실패한다."</p>
+        <ul>
+          <li>왜 실패하는지 — <strong>대칭성</strong></li>
+          <li>어떻게 증명하는지 — <strong>gradient check</strong></li>
+          <li>무엇이 고치는지 — <strong>He 분산</strong></li>
+        </ul>
+        <p class="sub">결론은 숫자로만 씁니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 4. 파이프라인 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>파이프라인 구조</h2>
+    <p class="sub">모든 단계가 코드 모듈로 분리되어 있고, 한 명령으로 처음부터 끝까지 재생성됩니다.</p>
+    <div class="grid g2" style="margin-top:.8em">
+      <div class="flow">
+        <div class="box">config.py <span class="tag">시드·하이퍼파라미터 단일 출처</span></div>
+        <div class="arrow">↓</div>
+        <div class="box">P0 손유도 노트 · P1 Tensor 코어 · P2 연산 확장</div>
+        <div class="arrow">↓</div>
+        <div class="box">P3 Layer·초기화 <code>Linear</code> + <code>Zero/Random/He/Xavier</code></div>
+        <div class="arrow">↓</div>
+        <div class="box">P4 옵티마이저 <code>SGD</code> + <code>Adam</code></div>
+        <div class="arrow">↓</div>
+        <div class="row4">
+          <div class="box">P5 XOR<br><span class="sub">초기화·대칭성</span></div>
+          <div class="box">P6 분류<br><span class="sub">digits/MNIST</span></div>
+          <div class="box">P7 검증·실험<br><span class="sub">리포트·그래프</span></div>
+          <div class="box">P8 재현 계층<br><span class="sub">run_all·게이트</span></div>
+        </div>
+        <div class="arrow">↓</div>
+        <div class="box">reports/*.json · figures/*.png · reports/*.md</div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>모듈 분리</h3>
+          <ul>
+            <li><code>src/engine/</code> — Tensor·AutoGrad·gradcheck (core)</li>
+            <li><code>src/nn/</code> — 초기화·레이어·손실·옵티마이저 (nn/optim)</li>
+            <li><code>scripts/</code> 6 스크립트 — 실행·판정·대조</li>
+            <li><code>tests/</code> 7 파일 — 26 테스트</li>
+            <li>노트북 미사용 → <code>.py</code> 만으로 재현</li>
+          </ul>
+        </div>
+        <div class="card" style="margin-top:10px">
+          <h3>설계 원칙</h3>
+          <ul>
+            <li>시드는 <code>config.py</code> 한 곳에만</li>
+            <li>숫자는 <code>reports/*.json</code> 에서만 인용</li>
+            <li>README 숫자는 스크립트가 전수 대조</li>
+            <li>게이트 판정도 사람이 아니라 계산으로</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 5. Tensor 엔진 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>Tensor 엔진 — 계산 그래프와 연쇄 법칙</h2>
+    <div class="grid g2">
+      <div>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>속성</th><th>타입</th><th>역할</th></tr></thead>
+            <tbody>
+              <tr><td><code>data</code></td><td>ndarray (float64)</td><td>순전파 수치 배열</td></tr>
+              <tr><td><code>grad</code></td><td>ndarray (float64)</td><td>역전파 누적 기울기</td></tr>
+              <tr><td><code>_backward</code></td><td>Callable</td><td>부모로 기울기를 전파하는 클로저</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub"><code>backward()</code> 는 루트에서 DFS 후위 순회로 위상 정렬한 뒤 역순으로 <code>_backward()</code> 를 호출합니다. 다중 경로에서는 <code>+=</code> 누적이라 중복 방문 차단을 위해 <code>seen</code> 집합을 씁니다.</p>
+        <div class="card" style="margin-top:10px">
+          <h3>학습 한 스텝</h3>
+          <pre><code>optimizer.zero_grad()   # grad 는 += 로 누적 → 매 스텝 0
+model(x)                # nn 이 core 연산으로 그래프 생성
+loss.backward()         # core 가 연쇄 법칙으로 grad 채움
+optimizer.step()        # optim 이 data -= f(grad)</code></pre>
+        </div>
+      </div>
+      <div class="card">
+        <h3>브로드캐스팅 역합산 (<code>unbroadcast</code>)</h3>
+        <p class="sub">순전파에서 원소가 여러 위치로 복제되었다면, 역전파에서 그 원소의 기울기는 복제된 모든 경로의 합입니다.</p>
+        <ol>
+          <li>스칼라(<code>target_shape == ()</code>)이면 전체 합 반환</li>
+          <li>앞에 덧붙은 차원을 <code>axis=0</code> 으로 반복 합산</li>
+          <li>크기가 1이었는데 늘어난 축을 <code>keepdims=True</code> 로 합산</li>
+        </ol>
+        <p class="sub">예: <code>(N, D) + (D,)</code> 에서 bias grad 는 행 합 <code>G.sum(axis=0)</code> 과 정확히 일치해야 합니다. axis 를 하나 틀면 shape 충돌로 터집니다.</p>
+        <h3 style="margin-top:.8em">구현 연산</h3>
+        <ul>
+          <li>사칙연산 <code>+ - * /</code> · 행렬 곱 <code>matmul</code></li>
+          <li>축소·변형 <code>sum · mean · reshape · transpose</code></li>
+          <li>비선형 <code>relu · sigmoid · softmax · tanh · leaky_relu · elu</code></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 6. Gradient Checking ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>Gradient Checking — 역전파가 수학적으로 맞는가</h2>
+    <div class="figs" style="grid-template-columns:1fr">
+      <div class="fig">
+        <img src="figures/fig1_gradcheck_eps_dtype.png" alt="Gradient Check & Precision Analysis">
+        <div class="t">figures/fig1_gradcheck_eps_dtype.png — 3개 패널</div>
+      </div>
+    </div>
+    <div class="grid g3">
+      <div class="explain">
+        <h3>(A) eps U-곡선</h3>
+        <p class="sub" style="margin:.2em 0"><strong>X축</strong> step size <code>eps</code>, <strong>Y축</strong> 상대오차.</p>
+        <ul style="margin:.3em 0">
+          <li><code>eps=1e-05</code> <strong>7.278e-11</strong> 이 최적입니다.</li>
+          <li>왼쪽은 절단오차 $O(\varepsilon^2)$, 오른쪽은 반올림오차 $O(\varepsilon_m/\varepsilon)$ 가 지배합니다.</li>
+          <li><code>eps=1e-03</code> <strong>4.693e-07</strong> 은 FAIL 입니다.</li>
+        </ul>
+      </div>
+      <div class="explain">
+        <h3>(B) float64 vs float32</h3>
+        <p class="sub" style="margin:.2em 0"><code>float64</code> 최선 <strong>1.54e-10</strong>, <code>float32</code> 최선 <strong>3.74e-05</strong>.</p>
+        <ul style="margin:.3em 0">
+          <li><code>float32</code> 는 어떤 <code>eps</code> 에서도 <code>1e-7</code> 선 아래로 못 내려갑니다.</li>
+          <li>catastrophic cancellation 때문입니다.</li>
+          <li>gradcheck 는 <code>float64</code> 로 해야 합니다.</li>
+        </ul>
+      </div>
+      <div class="explain">
+        <h3>(C) 15개 모듈 전수</h3>
+        <p class="sub" style="margin:.2em 0">전부 <code>1e-7</code> 선 왼쪽. 최대 <code>Linear</code> <strong>2.169e-08</strong>.</p>
+        <ul style="margin:.3em 0">
+          <li>사칙연산·MatMul·레이어 7종·Dropout·손실 3종·MLP.</li>
+          <li>기준 대비 4배 이상 여유가 있습니다.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 7. 버그 변이 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>검사가 실제로 잡는가 — 의도적 버그 6종</h2>
+    <p class="sub">"검사가 있는데 아무것도 못 잡는" 상태를 막기 위한 장치입니다. 역전파에 버그를 일부러 넣고 gradcheck 가 탐지하는지 확인합니다.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>버그</th><th>변이</th><th>측정 상대오차</th><th>탐지</th></tr></thead>
+        <tbody>
+          <tr><td>B1</td><td>bias 축소 shape 오류</td><td>ShapeError</td><td class="good">CAUGHT</td></tr>
+          <tr><td>B2</td><td>dW 부호 반전</td><td>2.00e+00</td><td class="good">CAUGHT</td></tr>
+          <tr><td>B3</td><td>ReLU 마스크 반전</td><td>1.69e+00</td><td class="good">CAUGHT</td></tr>
+          <tr><td>B4</td><td>MSE <code>1/N</code> 누락</td><td>9.17e-01</td><td class="good">CAUGHT</td></tr>
+          <tr><td>B5</td><td>Softmax 대각만</td><td>6.66e-01</td><td class="good">CAUGHT</td></tr>
+          <tr><td>B6</td><td><code>grad = ...</code> (누적 <code>+=</code> 대신 덮어쓰기)</td><td>5.00e-01</td><td class="good">CAUGHT</td></tr>
+          <tr class="hl"><td>REF</td><td>정상 구현</td><td>4.17e-10</td><td class="good">PASS</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="sub" style="margin:0"><strong>왜 분리하는가</strong> — 학습 손실이 내려가도 특정 레이어나 브로드캐스트 버그가 숨을 수 있습니다. gradcheck 는 학습 성공과 미분 정확성을 독립적으로 확인합니다. 새 레이어를 넣으면 학습 전에 이 검사를 통과시킵니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 8. 초기화 4종 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>초기화 4종 — 분산이 학습을 결정한다</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>초기화</th><th>분포</th><th>용도</th><th>첫 스텝 Loss (MNIST)</th></tr></thead>
+        <tbody>
+          <tr><td>Zero</td><td><code>W = 0</code></td><td>대칭성 문제 확인용</td><td>2.3026</td></tr>
+          <tr><td>Random</td><td><code>N(0, 1)</code></td><td>표준정규분포</td><td class="bad">109.9386</td></tr>
+          <tr><td>He</td><td><code>N(0, sqrt(2/n_in))</code></td><td>ReLU용</td><td class="good">2.3896</td></tr>
+          <tr><td>Xavier</td><td><code>N(0, sqrt(2/(n_in+n_out)))</code></td><td>Sigmoid/Tanh용</td><td>–</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid g2" style="margin-top:.8em">
+      <div class="explain">
+        <h3>He 가 ReLU 에 맞는 이유</h3>
+        <p class="sub" style="margin:.2em 0">ReLU 는 입력의 절반을 0 으로 만들어 $E[\phi(z)^2] = \tfrac12 Var(z)$ 입니다.</p>
+        <p class="sub" style="margin:.2em 0">$Var(W) = 2/n_{in}$ 이면 $Var(z^{(l+1)}) = n_{in} \cdot Var(W) \cdot \tfrac12 Var(z^{(l)}) = Var(z^{(l)})$ 로 층마다 분산이 보존됩니다.</p>
+      </div>
+      <div class="explain">
+        <h3>Random 이 폭발하는 이유</h3>
+        <p class="sub" style="margin:.2em 0">분산 1 의 가중치는 사전활성 분산을 $n_{in}$ 배 키워 Softmax 를 포화시킵니다.</p>
+        <p class="sub" style="margin:.2em 0">fan-in 784 에서 첫 스텝 Loss <strong>109.9386</strong> — 확신에 찬 오답입니다. He 는 <strong>2.3896</strong> 입니다.</p>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:.6em">참고용 <code>lecun_fan_in</code> (<code>N(0, sqrt(1/n_in))</code>) 도 분리해 둡니다. <code>xavier</code> 는 항상 원문 정의식만 가리킵니다.</p>
+  </div>
+</section>
+
+<!-- ══════════ 9. Zero 실패 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>Zero 실패 재현 — 대칭성 (G2)</h2>
+    <div class="grid g4" style="margin:.4em 0 1em">
+      <div class="card"><div class="k">Loss @50</div><div class="v bad">0.6931</div><div class="n">ln 2 고정</div></div>
+      <div class="card"><div class="k">정확도</div><div class="v bad">50.0%</div><div class="n">동전 던지기</div></div>
+      <div class="card"><div class="k">수렴</div><div class="v bad">0/20</div><div class="n">20시드 전부 실패</div></div>
+      <div class="card"><div class="k">‖dW1‖</div><div class="v bad">0.00e+00</div><div class="n">기울기 정확히 0</div></div>
+    </div>
+    <div class="grid g2">
+      <div>
+        <h3>왜 기울기가 0인가</h3>
+        <p class="sub">$W=0$ 이면 $\hat y = \sigma(0) = 0.5$, $L = \ln 2 = 0.6931$ 입니다.</p>
+        <p class="sub">역전파에서 $\delta_1 = \delta_2 W_2^\top \odot \phi'(z_1) = 0$ ($W_2 = 0$) 이므로 $\nabla_{W_1} L = 0$ 입니다. 출력 편향도 양성 2·음성 2 의 기울기가 상쇄되어 0 입니다.</p>
+        <h3 style="margin-top:.8em">진짜 원인은 대칭성이다</h3>
+        <p class="sub">모든 가중치를 <strong>0.5 로 같게</strong> 초기화한 대조군: 기울기는 0 이 아니고(tanh <code>2.83e-03</code>) 손실도 줄지만(1000 에폭 후 <code>0.4852</code>), 은닉 8개의 열 차이는 끝까지 <code>0.0</code> → 정확도 <code>75%</code> 에서 막힙니다.</p>
+      </div>
+      <div class="card">
+        <h3>대조군 표</h3>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>활성화</th><th>min ‖dW1‖</th><th>열 차이</th><th>정확도</th></tr></thead>
+            <tbody>
+              <tr><td>tanh</td><td>2.83e-03</td><td>0.00e+00</td><td>0.75</td></tr>
+              <tr><td>sigmoid</td><td>7.86e-04</td><td>0.00e+00</td><td>0.75</td></tr>
+              <tr><td>relu</td><td>0.00e+00</td><td>0.00e+00</td><td>0.50</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub" style="margin-top:.6em">8개가 1개처럼 움직입니다. Random/He 는 서로 다른 값으로 시작해 이 대칭을 처음부터 깹니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 10. XOR 결과 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>XOR 결과 — 설정이 명시된 수렴 (G3)</h2>
+    <div class="figs" style="grid-template-columns:1fr">
+      <div class="fig">
+        <img src="figures/fig2_xor_init_comparison.png" alt="XOR Initialization & Convergence">
+        <div class="t">figures/fig2_xor_init_comparison.png — 3개 패널</div>
+      </div>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>설정</th><th>Loss &lt; 0.1 달성률 (20시드)</th><th>평균 L@100</th><th>평균 정확도</th></tr></thead>
+        <tbody>
+          <tr class="hl"><td><code>he+relu h8 lr1.0</code></td><td class="good">100%</td><td>0.0236</td><td>100.0%</td></tr>
+          <tr><td><code>he+relu h16 lr1.0</code></td><td>100%</td><td>0.0187</td><td>100.0%</td></tr>
+          <tr><td><code>he+tanh h8 lr1.0</code></td><td>100%</td><td>0.0286</td><td>100.0%</td></tr>
+          <tr><td><code>xavier+tanh h8 lr1.0</code></td><td>95%</td><td>0.0495</td><td>100.0%</td></tr>
+          <tr><td><code>random+relu h8 lr1.0</code></td><td>95%</td><td>0.0556</td><td>96.2%</td></tr>
+          <tr><td><code>he+relu h4 lr1.0</code></td><td>75%</td><td>0.1335</td><td>93.8%</td></tr>
+          <tr><td><code>he+relu h4 lr0.5</code> (작은 설정)</td><td class="warn">35%</td><td>0.2102</td><td>92.5%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub">원문은 은닉 폭·학습률을 지정하지 않으므로, 모든 설정이 달성률과 함께 보고됩니다. 은닉 4개 중 일부가 Dead ReLU 가 되는 시드가 많습니다.</p>
+  </div>
+</section>
+
+<!-- ══════════ 11. 필수 비교 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>필수 비교 — Zero vs Random vs He</h2>
+    <div class="figs" style="grid-template-columns:1fr">
+      <div class="fig">
+        <img src="figures/fig5_init_comparison_zero_random_he.png" alt="Zero vs Random vs He">
+        <div class="t">figures/fig5_init_comparison_zero_random_he.png — 산출물 3</div>
+      </div>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>초기화 (XOR 2-8-1, 20시드 평균)</th><th>@5</th><th>@50</th><th>@100</th><th>Converged?</th></tr></thead>
+        <tbody>
+          <tr><td><code>zero</code></td><td>0.6931</td><td>0.6931</td><td>0.6931</td><td class="bad">No (Stuck) 0/20</td></tr>
+          <tr><td><code>random</code> N(0,1)</td><td>0.6035</td><td>0.1008</td><td>0.0556</td><td>Yes · 19/20</td></tr>
+          <tr class="hl"><td><code>he</code> N(0,sqrt(2/n_in))</td><td>0.6105</td><td>0.0773</td><td>0.0236</td><td class="good">Yes · 20/20</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid g3">
+      <div class="explain">
+        <h3>(A) XOR 20시드 평균</h3>
+        <p class="sub" style="margin:.2em 0">Zero <code>0.6931</code> 고정. Random/He 는 45~51 에폭에 0.1 아래.</p>
+      </div>
+      <div class="explain">
+        <h3>(B) load_digits 첫 에폭</h3>
+        <p class="sub" style="margin:.2em 0">Random 첫 스텝 <strong>29.3696</strong> vs He <strong>2.4119</strong>.</p>
+      </div>
+      <div class="explain">
+        <h3>(C) 원본 MNIST 첫 스텝</h3>
+        <p class="sub" style="margin:.2em 0">Random <strong>109.9386</strong> vs He <strong>2.3896</strong>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 12. 기울기 폭주 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>깊이에 따른 기울기 폭주 vs 보존</h2>
+    <p class="sub">선형층, 폭 16, 20시드. 초기화 순서가 앞인 이유입니다 — 분산이 층마다 곱해지기 때문입니다.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>방법</th><th>L=2</th><th>L=5</th><th>L=10</th><th>L=20</th><th>규칙</th></tr></thead>
+        <tbody>
+          <tr><td><code>random (std=1.0)</code></td><td>6.17e+01</td><td>3.67e+03</td><td>3.69e+06</td><td class="bad">2.34e+12</td><td>$d^{(L-1)/2}$ 폭주</td></tr>
+          <tr class="hl"><td><code>xavier (sqrt(2/(d+d)))</code></td><td>1.54e+01</td><td>1.43e+01</td><td>1.41e+01</td><td class="good">8.51e+00</td><td>$O(1)$ 보존</td></tr>
+          <tr><td><code>he (sqrt(2/d))</code> 선형층</td><td>2.18e+01</td><td>5.74e+01</td><td>3.18e+02</td><td>6.16e+03</td><td>$2^{(L-1)/2}$ 증가</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid g2" style="margin-top:.8em">
+      <div class="card">
+        <h3>Random 이 폭주하는 이유</h3>
+        <p class="sub" style="margin:0">선형 변환 $z = \sum w_i x_i$ 에서 $Var(z) = n_{in} \cdot Var(W) \cdot Var(x)$ 입니다. $Var(W)=1$ 이면 층마다 $n_{in}$ 배씩 증폭되어 $L$ 층 통과 후 기울기 노름이 $(n_{in})^{L/2}$ 로 <strong>폭주(Exploding Gradient)</strong> 하거나 Sigmoid 포화 영역에 빠져 <strong>소실(Vanishing Gradient)</strong> 됩니다.</p>
+      </div>
+      <div class="card">
+        <h3>He 의 2배 보정은 ReLU 가 있을 때만 맞다</h3>
+        <p class="sub" style="margin:0">활성화 없는 선형층에 He($\sqrt{2/d}$) 를 쓰면 층마다 분산이 2배가 됩니다. Xavier($\sqrt{2/(n_{in}+n_{out})}$) 는 순전파($n_{in}$)와 역전파($n_{out}$) 분산 보존의 조화평균이라 깊어져도 $O(1)$ 을 유지합니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 13. 옵티마이저 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>옵티마이저 — SGD vs Adam</h2>
+    <div class="figs" style="grid-template-columns:1fr">
+      <div class="fig">
+        <img src="figures/fig3_optimizer_and_activations.png" alt="Optimizer & Activation Comparison">
+        <div class="t">figures/fig3_optimizer_and_activations.png</div>
+      </div>
+    </div>
+    <div class="grid g2">
+      <div class="tbl">
+        <table>
+          <thead><tr><th>옵티마이저 (XOR 2-8-1, 100 Epochs)</th><th>L@100</th><th>정확도</th></tr></thead>
+          <tbody>
+            <tr><td><code>sgd(lr=0.1)</code></td><td>0.5913</td><td>0.75</td></tr>
+            <tr><td><code>sgd(lr=0.5)</code></td><td>0.1155</td><td>1.00</td></tr>
+            <tr><td><code>adam(lr=0.01)</code></td><td>0.4233</td><td>1.00</td></tr>
+            <tr><td><code>adam(lr=0.05)</code></td><td>0.0198</td><td>1.00</td></tr>
+            <tr class="hl"><td><code>adam(lr=0.10)</code></td><td class="good">0.0054</td><td>1.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Adam 의 결합 방식</h3>
+        <pre><code>m_t = β_1 m_{t-1} + (1 - β_1) g_t   # Momentum식 1차 모멘트
+v_t = β_2 v_{t-1} + (1 - β_2) g_t^2  # RMSProp식 2차 모멘트
+θ_t = θ - lr * m̂_t / (sqrt(v̂_t) + eps)</code></pre>
+        <p class="sub" style="margin:0">Adam 은 파라미터별 스텝 크기가 대략 <code>lr</code> 로 정규화되므로, <code>lr=0.01</code> 에서는 100 스텝 이동량이 작아 느리고 <code>lr=0.05~0.10</code> 에서 가장 빠릅니다. "Adam 이 항상 빠르다"는 오해입니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 14. MNIST ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>MNIST 1 Epoch — 학습률과 함께 성립하는 기준 (G4)</h2>
+    <div class="figs" style="grid-template-columns:1fr">
+      <div class="fig">
+        <img src="figures/fig4_digits_training_and_regularization.png" alt="Digits 1-Epoch & Regularization">
+        <div class="t">figures/fig4_digits_training_and_regularization.png</div>
+      </div>
+    </div>
+    <div class="grid g2">
+      <div class="tbl">
+        <table>
+          <thead><tr><th>load_digits 1 Epoch</th><th>lr=0.1</th><th>lr=0.5</th></tr></thead>
+          <tbody>
+            <tr><td><code>zero</code></td><td>10.28%</td><td>10.28%</td></tr>
+            <tr><td><code>random</code></td><td>78.33%</td><td>85.28%</td></tr>
+            <tr><td><code>xavier</code></td><td>77.50%</td><td>91.94%</td></tr>
+            <tr><td><code>lecun_fan_in</code></td><td>73.06%</td><td>91.39%</td></tr>
+            <tr class="hl"><td><code>he</code></td><td class="warn">79.17% (미달)</td><td class="good">92.50% (통과)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="card">
+          <h3>원본 MNIST 1 Epoch (선택 트랙)</h3>
+          <p class="sub" style="margin:.2em 0">60,000/10,000장, <code>784 -> 128 -> 10</code>, SGD <code>lr=0.1</code>, batch <code>64</code>.</p>
+          <ul>
+            <li><code>zero</code> <strong>11.35%</strong></li>
+            <li><code>random</code> <strong>88.00%</strong></li>
+            <li><code>he</code> <strong class="good">93.76%</strong> (PASS)</li>
+          </ul>
+        </div>
+        <p class="sub" style="margin-top:.7em">45 스텝의 이동량이 작으면 기준을 못 넘깁니다. 1 Epoch 기준은 초기화만이 아니라 학습률이 함께 결정합니다. 5 Epochs + <code>weight_decay=1e-3</code> <strong>97.22%</strong>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 15. 보너스 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>보너스 — Dropout · Weight Decay · 활성화</h2>
+    <div class="grid g2">
+      <div>
+        <h3>Inverted Dropout + L2 Weight Decay (5-1, 10 Epochs)</h3>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>설정</th><th>Train</th><th>Test</th><th>격차</th></tr></thead>
+            <tbody>
+              <tr><td><code>baseline</code></td><td>99.23%</td><td>97.50%</td><td>+1.73%p</td></tr>
+              <tr><td><code>l2_weight_decay</code></td><td>99.03%</td><td>97.50%</td><td>+1.53%p</td></tr>
+              <tr><td><code>inverted_dropout</code></td><td>98.96%</td><td>97.78%</td><td>+1.18%p</td></tr>
+              <tr class="hl"><td><code>dropout+weight_decay</code></td><td>98.75%</td><td class="good">98.06%</td><td class="good">+0.69%p</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub">학습 시에만 <code>1/(1-p)</code> 배 스케일링하고, 평가 모드에서는 항등 연산입니다. 가중치 노름 <code>17.53</code> -> <code>15.65</code>.</p>
+      </div>
+      <div>
+        <h3>활성화 함수 (5-2)</h3>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>활성화</th><th>Dead ReLU</th><th>1 Epoch</th><th>5 Epochs</th></tr></thead>
+            <tbody>
+              <tr><td>ReLU</td><td class="warn">6.2%</td><td>92.50%</td><td>97.22%</td></tr>
+              <tr><td>LeakyReLU</td><td class="good">0.0%</td><td>92.50%</td><td>96.94%</td></tr>
+              <tr><td>ELU</td><td class="good">0.0%</td><td>92.50%</td><td>96.39%</td></tr>
+              <tr><td>Tanh (xavier)</td><td>–</td><td>92.22%</td><td>–</td></tr>
+              <tr><td>Sigmoid (xavier)</td><td>–</td><td>62.22%</td><td>–</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub">Tanh·LeakyReLU·ELU 도 gradcheck 를 통과했습니다 (Tanh <code>6.905e-09</code>, LeakyReLU <code>1.329e-09</code>, ELU <code>4.943e-10</code>).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 16. 검증 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>검증 — 주장 대신 계산</h2>
+    <div class="grid g2">
+      <div>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>검사</th><th>명령</th><th>결과</th></tr></thead>
+            <tbody>
+              <tr><td>게이트 4종</td><td><code>record_gates.py</code></td><td class="good">4 / 4 PASS</td></tr>
+              <tr><td>종합 자체 검증</td><td><code>check_mission.py</code></td><td class="good">8 / 8 PASS</td></tr>
+              <tr><td>요구사항 항목</td><td><code>check_requirements.py</code></td><td class="good">15 / 15 PASS</td></tr>
+              <tr><td>문서 숫자 대조</td><td><code>cross_check_readme.py</code></td><td class="good">PASS</td></tr>
+              <tr><td>테스트</td><td><code>pytest -q</code></td><td class="good">26 passed</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid g3" style="gap:8px">
+          <div class="card"><div class="k">gradcheck</div><div class="v">2.169e-08</div><div class="n">기준 1e-7</div></div>
+          <div class="card"><div class="k">버그 변이</div><div class="v">6/6</div><div class="n">탐지</div></div>
+          <div class="card"><div class="k">시드</div><div class="v">단일 출처</div><div class="n">config.py</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>게이트가 강제하는 것</h3>
+        <div class="tbl">
+          <table>
+            <tbody>
+              <tr><td>G1 무결성</td><td>15개 모듈 전수 <code>&lt;= 1e-7</code></td><td class="good">PASS</td></tr>
+              <tr><td>G2 실패 재현</td><td>Zero 50 Epoch 실패 + 대칭성 분리</td><td class="good">PASS</td></tr>
+              <tr><td>G3 수렴</td><td>He+XOR 달성률 (설정 명시)</td><td class="good">PASS</td></tr>
+              <tr><td>G4 분류</td><td>1 Epoch <code>&gt;= 80%</code> (학습률 명시)</td><td class="good">PASS</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="sub" style="margin-top:.7em">게이트 판정은 사람이 선언하지 않고 <code>reports/*.json</code> 에서 계산합니다. <code>check_mission.py</code> 는 미달 시 exit 1 을 반환하므로 CI 에서 그대로 쓸 수 있습니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 17. 실행과 재현 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>실행과 재현</h2>
+    <div class="grid g2">
+      <div>
+        <h3 style="color:var(--accent)">실행 방법</h3>
+<pre><code>git clone https://github.com/giyeop-cody/codyssey-A6-1-mission.git
+cd codyssey-A6-1-mission
+pip install -r requirements.txt
+
+# 전체 재생성 (~30초)
+python3 scripts/run_all.py
+
+# 개별 확인
+python3 gradient_check.py        # G1
+python3 examples/xor.py          # G2, G3
+python3 examples/digits.py       # G4
+MISSION_STRICT=1 python3 -m pytest -q   # 26 passed</code></pre>
+<div class="grid g3" style="margin-top:12px">
+      <div class="card"><div class="k">요구 사항</div><div class="v" style="font-size:1.15em">Python 3.10+</div></div>
+      <div class="card"><div class="k">의존성</div><div class="v" style="font-size:1em">numpy · pandas · matplotlib · sklearn</div></div>
+      <div class="card"><div class="k">소요 시간</div><div class="v" style="font-size:1.15em">약 30초</div></div>
+    </div>
+        </div>
+      <div>
+        <h3 style="color:var(--accent)">재현성 — 같은 명령이 같은 파일을 만든다</h3>
+        <ul>
+          <li>시드는 <code>config.py</code> 한 곳에만. 전역 <code>np.random.seed()</code> 미사용</li>
+          <li>같은 환경에서 재실행하면 SHA256 이 같습니다 (<code>gates.json</code> 기록)</li>
+          <li>README 숫자는 <code>reports/*.json</code> 에서 재구성해 전수 대조</li>
+        </ul>
+<h3 style="margin-top:1.2em">검증 환경</h3>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Python</th><th>NumPy</th><th>결과</th></tr></thead>
+        <tbody>
+          <tr><td>3.12.3</td><td>1.26.4</td><td>커밋된 reports 생성 환경</td></tr>
+          <tr><td>3.11.2</td><td>2.4.6</td><td class="good">run_all · 게이트 · 26 passed</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub" style="margin-top:.7em">버전이 달라도 게이트 판정은 동일하고, <code>float64</code> 최선값의 마지막 자릿수만 BLAS 구현에 따라 달라집니다.</p>
+        </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 18. 정정과 한계 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>정정 이력과 한계</h2>
+    <h3 style="color:var(--accent)">검증이 잡아낸 정정 — 4건</h3>
+    <div class="tbl"><table>
+        <thead><tr><th>발견</th><th>원래 서술</th><th>정정</th></tr></thead>
+        <tbody>
+          <tr><td>Xavier 라벨 반전</td><td><code>xavier</code> 가 <code>sqrt(1/n_in)</code> 을 가리킴</td><td>원문 정의 <code>sqrt(2/(n_in+n_out))</code> 로 정정, fan-in 변형은 <code>lecun_fan_in</code> 으로 분리</td></tr>
+          <tr><td>CrossEntropy clip</td><td><code>log(p+1e-12)</code> 로 손실 절단</td><td>log-softmax 정확 계산으로 정정 (기울기는 기존에도 정확)</td></tr>
+          <tr><td>"최소 사양" 오판</td><td><code>h4 lr0.5</code> 를 최소 사양으로 표기</td><td>원문은 폭·학습률을 정하지 않으므로 설정별 달성률로 보고</td></tr>
+          <tr><td><code>÷</code> 단독 검산 누락</td><td><code>Division</code> 모듈이 스위트에 없었음</td><td><code>Division</code> 추가, 15개 모듈 전수 검증</td></tr>
+        </tbody>
+      </table></div>
+    <h3 style="color:var(--accent); margin-top:1em">알려진 한계</h3>
+    <div class="tbl"><table>
+        <thead><tr><th>항목</th><th>내용</th><th>영향</th></tr></thead>
+        <tbody>
+          <tr><td><code>backward()</code> 2회 호출</td><td>중간 노드 grad 가 누적되어 잎 grad 가 단순 2배가 아니라 더 커짐</td><td>학습 루프에서는 매 스텝 그래프를 새로 만들므로 영향 없음</td></tr>
+          <tr><td>원본 MNIST</td><td>오프라인이면 건너뜀</td><td>G4 판정은 load_digits 기준이라 제출에 영향 없음</td></tr>
+          <tr><td>BLAS 반올림</td><td><code>float64</code> 최선값의 마지막 자릿수가 환경마다 다름</td><td>게이트 판정(<code>&lt;= 1e-7</code>)에는 영향 없음</td></tr>
+        </tbody>
+      </table></div>
+<div class="grid g2" style="margin-top:14px">
+      <div class="card">
+        <h3>환경 제약</h3>
+        <p class="sub" style="margin:0">딥러닝 프레임워크는 코드·requirements 어디에도 없습니다. 데이터 로더는 직접 구현했고, 원본 MNIST 는 IDX 를 직접 파싱합니다.</p>
+      </div>
+      <div class="card">
+        <h3>결론</h3>
+        <p class="sub" style="margin:0">요구 4개 조항 전부 충족 · 게이트 4/4 · 26 passed. 남은 항목은 설정 의존 2건이며, 달성률과 학습률을 함께 보고합니다.</p>
+      </div>
+    </div>
+    </div>
+</section>
+
+<!-- ══════════ 19. 정리 ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>정리 — 이 프로젝트가 증명한 것</h2>
+    <div class="grid g2">
+      <div>
+        <ol>
+          <li style="margin:.5em 0"><strong>실패를 먼저 재현한다.</strong> Zero Init Loss <code>0.6931</code> 고정을 먼저 적었습니다.</li>
+          <li style="margin:.5em 0"><strong>원인을 분리한다.</strong> 상수 대조군으로 "기울기 0"과 "대칭성"을 갈랐습니다.</li>
+          <li style="margin:.5em 0"><strong>가정을 테스트로 바꾼다.</strong> gradcheck·시드·산출물 고정을 assert 로 고정했습니다.</li>
+          <li style="margin:.5em 0"><strong>실패 지점을 남긴다.</strong> He <code>lr=0.1</code> <code>79.17%</code>, <code>h4 lr0.5</code> <code>35%</code> 를 지우지 않았습니다.</li>
+          <li style="margin:.5em 0"><strong>숫자의 출처를 하나로 만든다.</strong> reports → README 를 스크립트가 대조합니다.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>핵심 수치</h3>
+        <div class="tbl">
+          <table>
+            <tbody>
+              <tr><td>gradcheck 최대</td><td class="good">2.169e-08</td></tr>
+              <tr><td>Zero Loss @50</td><td>0.6931</td></tr>
+              <tr><td>He XOR (h8 lr1.0)</td><td class="good">100% · 0.0236</td></tr>
+              <tr><td>digits 1 Epoch (He lr=0.5)</td><td class="good">92.50%</td></tr>
+              <tr><td>원본 MNIST 1 Epoch (He)</td><td class="good">93.76%</td></tr>
+              <tr><td>Dropout+WD 격차</td><td>+0.69%p</td></tr>
+              <tr><td>버그 변이 탐지</td><td>6/6</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="center" style="margin-top:2.2em">
+      <h2 style="font-size:clamp(22px,2.8vw,38px); color:var(--fg)">감사합니다</h2>
+      <p class="sub">A6-1 NumPy AutoGrad 엔진</p>
+      <div class="grid g3" style="margin-top:1.4em; text-align:left">
+        <div class="card"><div class="k">저장소</div><p class="sub" style="margin:.3em 0 0">github.com/giyeop-cody/codyssey-A6-1-mission</p></div>
+        <div class="card"><div class="k">발표 자료</div><p class="sub" style="margin:.3em 0 0">giyeop-cody.github.io/codyssey-A6-1-mission</p></div>
+        <div class="card"><div class="k">근거 자료</div><p class="sub" style="margin:.3em 0 0">reports/experiment_report.md · reports/gates.json</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ 20. 부록: 모듈 API ══════════ -->
+<section class="slide">
+  <div class="wrap">
+    <h2>부록 — 모듈 API 한눈에 보기</h2>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Tensor 생성 → 연산 → backward</h3>
+<pre><code>import numpy as np
+from src import Tensor
+
+a = Tensor(np.array([[1.0, 2.0], [3.0, 4.0]]), requires_grad=True)
+b = Tensor(np.array([10.0, 20.0]), requires_grad=True)
+c = ((a * b + a) / (b - 5.0)) @ Tensor(np.ones((2, 1)))
+loss = c.sum()
+loss.backward()
+print(a.grad.shape, b.grad.shape)   # (2, 2) (2,)</code></pre>
+      </div>
+      <div class="card">
+        <h3>손실과 옵티마이저로 XOR 학습</h3>
+<pre><code>model = Sequential([Linear(2, 8, init="he", rng=rng), ReLU(),
+                    Linear(8, 1, init="he", rng=rng), Sigmoid()])
+optimizer = SGD(model.parameters(), lr=1.0)
+
+for epoch in range(100):
+    optimizer.zero_grad()
+    loss = bce_loss(model(x), y)
+    loss.backward()
+    optimizer.step()</code></pre>
+      </div>
+    </div>
+    <div class="tbl" style="margin-top:.8em">
+      <table>
+        <thead><tr><th>계층</th><th>파일</th><th>역할</th></tr></thead>
+        <tbody>
+          <tr><td>core</td><td><code>src/engine/tensor.py</code></td><td>Tensor · backward · unbroadcast</td></tr>
+          <tr><td>core (검증)</td><td><code>src/engine/gradcheck.py</code></td><td>중앙차분 · 상대오차 · 검증 스위트</td></tr>
+          <tr><td>nn</td><td><code>src/nn/init.py</code></td><td>Zero / Random / He / Xavier</td></tr>
+          <tr><td>nn</td><td><code>src/nn/layers.py</code></td><td>Linear · 활성화 · Dropout · MLP</td></tr>
+          <tr><td>nn</td><td><code>src/nn/losses.py</code></td><td>MSE · BCE · CrossEntropy</td></tr>
+          <tr><td>optim</td><td><code>src/nn/optims.py</code></td><td>SGD · Adam</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub">상세 사용 예시는 README §5 를 참조합니다. 아래 코드 블록은 <code>tests/test_readme_examples.py</code> 가 그대로 실행해 검증합니다.</p>
+  </div>
+</section>
+
+</div>
+
+<footer>
+  <span>A6-1 NumPy AutoGrad 엔진</span>
+  <span class="hint">← → Space 이동 · 터치 스와이프</span>
+  <span><span id="num">1</span> / <span id="tot">20</span></span>
+</footer>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var prog = document.getElementById('prog');
+  var num = document.getElementById('num');
+  var i = 0;
+
+  document.getElementById('tot').textContent = slides.length;
+
+  function clamp(n){ return Math.max(0, Math.min(slides.length - 1, n)); }
+
+  function show(n){
+    i = clamp(n);
+    for (var k = 0; k < slides.length; k++){
+      if (k === i) slides[k].classList.add('active');
+      else slides[k].classList.remove('active');
+    }
+    prog.style.width = ((i + 1) / slides.length * 100) + '%';
+    num.textContent = i + 1;
+    try { history.replaceState(null, '', '#' + (i + 1)); } catch(e){}
+    slides[i].scrollTop = 0;
+  }
+
+  function fromHash(){
+    var h = parseInt((location.hash || '').replace('#',''), 10);
+    return isFinite(h) ? h - 1 : 0;
+  }
+
+  document.addEventListener('keydown', function(e){
+    var k = e.key;
+    if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].indexOf(k) >= 0){ e.preventDefault(); show(i+1); }
+    else if (['ArrowLeft','ArrowUp','PageUp','Backspace'].indexOf(k) >= 0){ e.preventDefault(); show(i-1); }
+    else if (k === 'Home'){ e.preventDefault(); show(0); }
+    else if (k === 'End'){ e.preventDefault(); show(slides.length-1); }
+    else if (k === 'f' || k === 'F'){
+      if (!document.fullscreenElement) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+      else if (document.exitFullscreen) document.exitFullscreen();
+    }
+    else if (k === 'p' || k === 'P'){ e.preventDefault(); window.print(); }
+  });
+
+  var x0 = null;
+  document.addEventListener('touchstart', function(e){ x0 = e.touches[0].clientX; }, {passive:true});
+  document.addEventListener('touchend', function(e){
+    if (x0 === null) return;
+    var dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 60) show(dx < 0 ? i + 1 : i - 1);
+    x0 = null;
+  }, {passive:true});
+
+  document.addEventListener('click', function(e){
+    if (e.target.closest('a,pre,table,img,.tbl,.fig')) return;
+    show(e.clientX > window.innerWidth * 0.5 ? i + 1 : i - 1);
+  });
+
+  window.addEventListener('hashchange', function(){ show(fromHash()); });
+
+  show(fromHash());
+})();
+</script>
+</body>
+</html>

@@ -2,7 +2,25 @@
 > **Codyssey A6-1** · [과제 정의서](https://github.com/giyeop-cody/codyssey-taskmap/tree/main/A6-1) · [학습과정 기록](https://github.com/giyeop-cody/codyssey-A6-1-studylog) · [코스 허브](https://github.com/giyeop-cody/codyssey-A-studylog-hub)
 <!-- codyssey-links:end -->
 
-# A6-1 — AI의 속 엔진(두뇌)을 내 손으로 직접 만들어보기 (NumPy AutoGrad & Mini DL Framework)
+<div align="center">
+
+# A6-1 · NumPy AutoGrad 엔진
+
+**프레임워크 없이 자동 미분 엔진을 직접 만들고, 검증과 실험으로 학습 실패 원인을 진단하는 제출물**
+
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](requirements.txt)
+[![NumPy](https://img.shields.io/badge/NumPy-2.x-013243?logo=numpy&logoColor=white)](requirements.txt)
+[![Tests](https://img.shields.io/badge/tests-26%20passed-3fb950)](#-검증)
+[![Gates](https://img.shields.io/badge/gates-4%2F4%20pass-3fb950)](#1-통과-게이트-요약-g1g4-및-핵심-실측-수치)
+[![Docs](https://img.shields.io/badge/docs-8개-58a6ff)](docs/)
+[![제출 상태](https://img.shields.io/badge/제출%20상태-요구%204%20충족-3fb950)](docs/01-과제-정의.md#2-요구-사항-대응표)
+[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+
+[**발표 자료**](https://giyeop-cody.github.io/codyssey-A6-1-mission/) · [**문서**](docs/) · [**결과**](docs/04-결과.md) · [**재현**](docs/07-재현-가이드.md)
+
+</div>
+
+---
 
 ## 0. 프로젝트 개요
 
@@ -11,7 +29,103 @@
 - **목적**: 딥러닝 프레임워크 내부(계산 그래프·연쇄 법칙·초기화)를 직접 만들고, *구현 → 검증(gradient check) → 실험(초기화 비교)* 순서로 "학습이 왜 실패하는가"를 진단할 수 있게 한다.
 - **구조 한눈에 보기**: `core`(`src/engine` — Tensor·AutoGrad·gradcheck) 위에 `nn`(`src/nn` — 초기화·레이어·손실)이 올라가고, `optim`(`src/nn/optims.py` — SGD·Adam)은 `Tensor` 의 `data`/`grad` 만 읽고 쓴다. 자세한 의존 관계는 [§3-1](#3-1-모듈-구조--core--nn--optim-의존-관계).
 
----
+### 과제 소개
+
+**A6-1 · AI의 속 엔진(두뇌)을 내 손으로 직접 만들어보기** — AI/SW 심화(Advanced) · 딥러닝 엔진·진단 · 80h
+
+딥러닝 모델의 학습 실패는 대부분 보이지 않는 수학적 오류나 초기 설정의 미세한 차이에서 생깁니다.
+이 미션은 NumPy만으로 자동 미분 엔진을 구현하는 데서 시작해, 기울기 검증과 가중치 초기화 실험을 통해 견고한 학습 엔진을 구축합니다.
+
+| 난점 | 수치 | 의미 |
+|---|---|---|
+| **대칭성** | Zero Init Loss `0.6931` 고정, 정확도 `50.0%` | 모든 뉴런이 같은 값을 학습해 학습 자체가 안 됨 |
+| **정밀도** | `float32` 최선 `3.74e-05` | 어떤 `eps` 에서도 `1e-7` 기준을 맞출 수 없음 |
+| **설정 의존** | He+XOR `h4 lr0.5` 수렴 `35%` vs `h8 lr1.0` `100%` | "He이면 된다"는 문장은 설정 없이는 성립하지 않음 |
+| **학습률 의존** | digits 1 Epoch He `lr=0.1` `79.17%` vs `lr=0.5` `92.50%` | 1 Epoch 기준은 초기화만이 아니라 학습률에도 달림 |
+
+그래서 이 제출물은 모델 성능보다 **검증 기준을 세우는 것**에서 시작합니다.
+
+### 미션 요구 4개와 대응
+
+| # | 요구 | 대응 |
+|---|---|---|
+| 4-1 | Tensor(`data`, `grad`, `_backward`) + `backward()` 연쇄 법칙 | 동적 계산 그래프 + 위상 정렬 역전파 |
+| 4-1 | 사칙연산(`+ - * /`)·MatMul 순전파/역전파 | 전 연산 gradcheck 통과 |
+| 4-2 | 수치 미분 `grad ≈ [f(x+ε)-f(x-ε)]/(2ε)`, `ε=1e-5` | 중앙차분 + 상대오차 `<= 1e-7` |
+| 4-3 | Linear, ReLU, Sigmoid, Softmax 모듈화 | 레이어 7종 + 컨테이너 |
+| 4-3 | Zero / Random / He / Xavier 초기화 | 4종 + 참고용 `lecun_fan_in` |
+| 4-4 | SGD 및 Adam 옵티마이저 | Momentum·Weight Decay·편향 보정 포함 |
+| 4-4 | XOR 문제 해결 및 MNIST 분류 | XOR 20시드 + digits/원본 MNIST |
+| 4-4 | 초기화별 Loss 감소 그래프 시각화 | 5장 PNG |
+
+> 요구 4개 전 조항 대응표와 데이터 명세는 [과제 정의](docs/01-과제-정의.md) 에 있습니다.
+
+<br>
+
+## 왜 이 레포를 봐야 하는가
+
+대부분의 딥러닝 제출물은 **잘 나온 숫자**를 보여줍니다. 이 레포는 다르게 시작합니다.
+
+> **"Zero Initialization은 기울기가 0이라서 실패하는 것이 아니다. 모든 뉴런이 같아서 실패한다."**
+
+| 초기화 | Loss @50 | 정확도 | 수렴 |
+|---|---|---|---|
+| `zero` | `0.6931` | `50.0%` | `0/20` |
+| 상수 `0.5` (대조군) | `0.6604` | `75%` | 기울기는 0이 아닌데도 은닉 열 차이 `0.0` 유지 |
+
+여기서 출발해 **왜 실패하는지**(대칭성), **어떻게 증명하는지**(gradient check), **무엇이 고치는지**(He 분산)를 순서대로 풉니다.
+결론은 숫자로만 씁니다.
+
+<br>
+
+## 파이프라인
+
+```
+config.py (시드·하이퍼파라미터 단일 출처)
+      │
+      ▼
+[P0] 손유도 노트 ─────────── 순전파·역전파 수식·shape 고정
+      │
+      ▼
+[P1] Tensor 코어 ─────────── data/grad/_backward + backward (위상 정렬)
+      │
+      ▼
+[P2] 연산 확장 ───────────── + - * / · matmul · sum · 활성화 6종
+      │                     각 연산 gradcheck <= 1e-7
+      ▼
+[P3] Layer·초기화 ────────── Linear/ReLU/Sigmoid/Softmax + Zero/Random/He/Xavier
+      │
+      ▼
+[P4] 옵티마이저 ───────────── SGD (+Momentum, +Weight Decay) · Adam (+편향 보정)
+      │
+      ├──────────────┬──────────────┬──────────────┐
+      ▼              ▼              ▼              ▼
+[P5] XOR 실험    [P6] 분류      [P7] 검증·실험   [P8] 재현 계층
+초기화·대칭성    digits/MNIST   리포트·그래프    run_all · record_gates
+20시드 수렴      1 Epoch        게이트 판정      check_mission · 대조
+      │              │              │              │
+      └──────────────┴──────────────┴──────────────┘
+                      ▼
+            reports/*.json · figures/*.png · reports/*.md
+```
+
+<details>
+<summary><b>모듈 구성 보기</b></summary>
+
+| 경로 | 역할 |
+|---|---|
+| `src/engine/` | Tensor·AutoGrad·gradcheck (core) |
+| `src/nn/` | 초기화·레이어·손실·옵티마이저 (nn/optim) |
+| `scripts/` | 6개 스크립트 — 실행·게이트·점검·대조 |
+| `tests/` | 7개 파일 · 26개 테스트 |
+| `reports/` | JSON 실측치 + 리포트 **(모든 숫자의 출처)** |
+| `figures/` | 5장 PNG |
+| `index.html` | 발표 자료 20장 |
+| `docs/` | 상세 문서 8편 |
+
+</details>
+
+<br>
 
 ## 1. 통과 게이트 요약 (G1–G4) 및 핵심 실측 수치
 
@@ -45,6 +159,14 @@ codyssey-A6-1-mission/
 ├── config.py                        # 시드·하이퍼파라미터 단일 출처 (시드 리터럴 하드코딩 금지)
 ├── gradient_check.py                # [산출물 2] 전체 모듈 수치 미분 검증 CLI → reports/verification_report.md
 ├── docs/
+│   ├── 01-과제-정의.md              # 미션 개요 · 요구사항 대응표 · 데이터 명세 · 평가 관점
+│   ├── 02-파이프라인.md             # 전체 흐름 · 실행 순서 · 모듈 책임 · 재현 계층
+│   ├── 03-엔진-설계.md              # Tensor·gradcheck·레이어·초기화·옵티마이저 설계 결정
+│   ├── 04-결과.md                   # 전체 비교표 · 그림 해설 · 보너스 실험
+│   ├── 05-검증.md                   # 게이트 4종 · 테스트 · 재현성 · 정정 기록
+│   ├── 06-한계와-제약.md            # 조건부 충족 · 환경 제약 · 해석상 한계
+│   ├── 07-재현-가이드.md            # 클린 클론부터 검증까지 · Seed 설정 · 문제 해결
+│   ├── 08-학습-기록.md              # 공부 순서 · 구현 순서 · 학습 내용
 │   ├── hand_derivations.md          # 행렬 미분·브로드캐스팅 축소·초기화 분산 보존·수치미분 U-곡선 손유도
 │   └── learning-map.md              # 학습기록 레포(codyssey-A6-1-studylog) 동기화 학습 맵
 ├── src/
@@ -308,5 +430,234 @@ print(f"{float(loss.data):.4f}")
 
 ## 9. 검증·개선 기록
 
-- [평가 항목 대조 후 개선](docs/evaluation-improvements.md) · [독립 재검증 기록](docs/independent-reverification.md) · [재현 절차](docs/reproduce-verification.md)
+- [과제 정의](docs/01-과제-정의.md) · [파이프라인](docs/02-파이프라인.md) · [엔진 설계](docs/03-엔진-설계.md) · [결과](docs/04-결과.md) · [검증](docs/05-검증.md) · [한계와 제약](docs/06-한계와-제약.md) · [재현 가이드](docs/07-재현-가이드.md) · [학습 기록](docs/08-학습-기록.md)
+- [평가 항목 대조 후 개선](docs/evaluation-improvements.md) · [독립 재검증 기록](docs/independent-reverification.md)
 - 2026-12-08: 원문 갱신(§6 개발 환경, §7 제약 사항, §8 결과 예시) 반영 — README 필수 섹션(개요·설치·실행·모듈 구조·사용 예시·실험 결과 요약), 검증 로그의 `Analytic / Numerical / Diff` 형식, 실험 리포트의 `Epoch 5 / 50 Loss · Converged?` 표를 추가했다.
+
+---
+
+## 핵심 결과
+
+<table>
+<tr>
+<td width="25%" align="center">
+
+**Gradient Check**
+### 2.169e-08
+<sub>15개 모듈 · 기준 1e-7</sub>
+
+</td>
+<td width="25%" align="center">
+
+**Zero 실패**
+### 0.6931
+<sub>Loss 고정 · 0/20 수렴</sub>
+
+</td>
+<td width="25%" align="center">
+
+**He XOR**
+### 100%
+<sub>20시드 · mean 0.0236</sub>
+
+</td>
+<td width="25%" align="center">
+
+**MNIST 1 Epoch**
+### 92.50%
+<sub>digits He lr=0.5</sub>
+
+</td>
+</tr>
+</table>
+
+**그리고 정직한 반전 하나** — He `lr=0.1` 에서는 기준을 못 넘깁니다.
+
+| 비교 | 1 Epoch 정확도 | 판정 |
+|---|---|---|
+| He `lr=0.1` vs **기준 80%** | `79.17%` < 80% | **미달** |
+| He `lr=0.5` vs **기준 80%** | `92.50%` >= 80% | **통과** |
+
+<br>
+
+## 시각 자료
+
+각 그림이 **무엇을 그린 것인지, 어떻게 읽는지** 함께 적었습니다.
+
+### ① Gradient Check — `figures/fig1_gradcheck_eps_dtype.png`
+
+<img src="figures/fig1_gradcheck_eps_dtype.png" width="900">
+
+**무엇을 그린 것인가** — eps 를 바꿔가며 수치 미분 오차가 어떻게 변하는지(U-곡선), `float64` 와 `float32` 의 정밀도 한계, 15개 모듈 전수 검증을 그린 3패널 그림입니다.
+
+| 축 / 요소 | 의미 |
+|---|---|
+| **X축 (A)** | 수치 미분 step size `eps` (로그 스케일) |
+| **Y축 (A)** | 상대오차 — 왼쪽은 절단오차, 오른쪽은 반올림오차가 지배 |
+| **Y축 (B)** | `float32` 는 어떤 `eps` 에서도 `1e-7` 선 아래로 못 내려감 |
+| **X축 (C)** | 15개 모듈의 최대 상대오차 — 전부 `1e-7` 선 왼쪽 |
+
+**어떻게 읽는가**
+- **U-곡선의 바닥(`eps=1e-05`, `7.278e-11`)이 최적입니다.** 왼쪽(`eps` 큼)은 절단오차, 오른쪽(`eps` 작음)은 반올림오차가 지배합니다.
+- **`float32` 최선 `3.74e-05` 는 기준(`1e-7`)의 370배 위입니다.** gradcheck 는 `float64` 로 해야 합니다.
+- 15개 모듈 중 가장 큰 `Linear` 도 `2.169e-08` 로 기준 대비 4배 이상 여유가 있습니다.
+
+### ② XOR 초기화 — `figures/fig2_xor_init_comparison.png`
+
+<img src="figures/fig2_xor_init_comparison.png" width="900">
+
+**무엇을 그린 것인가** — 같은 `2-8-1` ReLU 네트워크에서 초기화만 바꾼 Loss 곡선, 설정별 20시드 달성률, 깊이에 따른 기울기 노름을 그린 3패널 그림입니다.
+
+| 축 / 요소 | 의미 |
+|---|---|
+| **X축 (A)** | Epoch (0~100) |
+| **Y축 (A)** | BCE Loss (20시드 평균) |
+| **Y축 (B)** | `Loss < 0.1` 달성률 — `h8 lr1.0` `100%` vs `h4 lr0.5` `35%` |
+| **Y축 (C)** | 깊이 `L` 에 따른 `‖dW1‖` — std 1.0 은 폭주, Xavier 는 보존 |
+
+**어떻게 읽는가**
+- **Zero 는 수평선(`0.6931`)입니다.** 학습이 시작되지 않는 것이 그대로 보입니다.
+- 달성률 막대는 **설정 의존**을 숨기지 않습니다. `h4 lr0.5` `35%` 가 그대로 있습니다.
+- 깊이 패널은 초기화 순서가 앞인 이유입니다. 분산이 층마다 곱해지기 때문입니다.
+
+### ③ 옵티마이저·활성화 — `figures/fig3_optimizer_and_activations.png`
+
+<img src="figures/fig3_optimizer_and_activations.png" width="640">
+
+**무엇을 그린 것인가** — SGD vs Adam 의 XOR Loss 곡선과 보너스 활성화 함수의 비교입니다.
+
+**어떻게 읽는가**
+- Adam `lr=0.10` `0.0054` 가 가장 빠릅니다. `lr=0.01` 은 100 스텝 이동량이 작아 오히려 느립니다.
+- "Adam 이 항상 빠르다"는 오해입니다. 작은 문제에서는 학습률 튜닝 부담이 있습니다.
+
+### ④ digits·정규화 — `figures/fig4_digits_training_and_regularization.png`
+
+<img src="figures/fig4_digits_training_and_regularization.png" width="640">
+
+**무엇을 그린 것인가** — 초기화 × 학습률의 1 Epoch 정확도와 Dropout/L2 정규화의 일반화 격차를 그린 그림입니다.
+
+**어떻게 읽는가**
+- `lr=0.1` 에서는 He 도 `79.17%` 로 미달입니다. 1 Epoch 기준은 학습률과 함께 성립합니다.
+- Dropout+Weight Decay 는 격차 `+1.73%p` -> `+0.69%p`, Test `98.06%` 로 일반화를 개선합니다.
+
+### ⑤ 필수 비교 — `figures/fig5_init_comparison_zero_random_he.png`
+
+<img src="figures/fig5_init_comparison_zero_random_he.png" width="900">
+
+**무엇을 그린 것인가** — 미션 산출물 3이 요구한 Zero vs Random vs He Loss 감소 비교입니다. XOR 20시드 평균, load_digits 첫 에폭, 원본 MNIST 첫 스텝을 그린 3패널 그림입니다.
+
+| 축 / 요소 | 의미 |
+|---|---|
+| **X축 (A)** | Epoch (0~100) |
+| **Y축 (A)** | XOR BCE Loss (20시드 평균) |
+| **Y축 (B·C)** | 첫 스텝 Loss — fan-in 이 커질수록 Random 이 폭발 |
+
+**어떻게 읽는가**
+- XOR 에서는 Random/He 차이가 작습니다(0.1 아래 도달 에폭 `51` vs `45`). 첫 층 `n_in=2` 라 He 와 Random 이 같습니다.
+- fan-in 이 커지면 격차가 폭발합니다. digits 첫 스텝 Random `29.3696` vs He `2.4119`, MNIST `109.9386` vs `2.3896`.
+- 분산 1 의 가중치는 사전활성 분산을 $n_{in}$ 배 키워 Softmax 를 포화시킵니다(확신에 찬 오답).
+
+> 발표 자료에도 같은 해설을 슬라이드에 넣었습니다.
+
+<br>
+
+## 검증
+
+| 검사 | 명령 | 결과 |
+|---|---|---|
+| 게이트 4종 | `python3 scripts/record_gates.py` | **4 / 4 PASS** |
+| 미션 원문 항목 | `python3 scripts/check_mission.py` | **8 / 8 PASS** |
+| 자체 항목 | 〃 | **15 / 15 PASS** |
+| 문서 숫자 대조 | `python3 scripts/cross_check_readme.py` | **PASS** |
+| 테스트 | `MISSION_STRICT=1 python3 -m pytest -q` | **26 passed** |
+
+<details>
+<summary><b>게이트가 강제하는 것</b></summary>
+
+| 게이트 | 강제 내용 |
+|---|---|
+| **G1** 무결성 | 15개 모듈 전수 gradcheck `<= 1e-7` |
+| **G2** 실패 재현 | Zero Init 50 Epoch 실패 + 대칭성 원인 분리 |
+| **G3** 수렴 | He+XOR 100 Epoch `Loss < 0.1` 달성률(설정 명시) |
+| **G4** 분류 | 1 Epoch 정확도 `>= 80%` + 학습률 명시 |
+
+</details>
+
+<br>
+
+## 퀵스타트
+
+```bash
+pip install -r requirements.txt
+python3 scripts/run_all.py     # 전체 재생성 (~30초)
+MISSION_STRICT=1 python3 -m pytest -q   # 26 passed
+```
+
+데이터는 `load_digits` (sklearn 내장) 를 쓰므로 별도 준비가 필요 없습니다.
+원본 MNIST 는 인터넷이 있을 때만 받습니다.
+
+<details>
+<summary><b>발표 자료 보기</b></summary>
+
+```bash
+python3 -m http.server 8000   # → http://localhost:8000
+```
+
+또는 [배포 주소](https://giyeop-cody.github.io/codyssey-A6-1-mission/) · `index.html` 직접 열기.
+</details>
+
+<br>
+
+## 환경과 제약
+
+| 항목 | 내용 |
+|---|---|
+| Python | **3.10 이상** (3.12 · 3.13 확인) |
+| 의존성 | numpy · pandas · matplotlib · scikit-learn (+pytest) |
+| 사용 안 함 | PyTorch · TensorFlow |
+| 데이터 | `load_digits` (sklearn 내장) + 원본 MNIST IDX 직접 파싱 |
+
+**알려진 제약 3건**
+
+- **조건부 충족**: XOR 수렴과 1 Epoch 기준은 설정(폭·학습률)에 달립니다. 달성률과 학습률을 함께 보고합니다. → [상세](docs/06-한계와-제약.md)
+- **BLAS 반올림 차이**: `float64` 최선값의 마지막 자릿수가 환경마다 다릅니다. 게이트 판정에는 영향이 없습니다.
+- **`backward()` 2회 호출**: 중간 노드 grad 가 누적됩니다. 학습 루프에서는 매 스텝 그래프를 새로 만들므로 영향이 없습니다.
+
+<br>
+
+## 문서
+
+| # | 문서 | 내용 |
+|---|---|---|
+| 01 | [과제 정의](docs/01-과제-정의.md) | 미션 개요 · 요구사항 대응표 · 데이터 명세 · 평가 관점 |
+| 02 | [파이프라인](docs/02-파이프라인.md) | 전체 흐름 · 실행 순서 · 모듈 책임 · 재현 계층 |
+| 03 | [엔진 설계](docs/03-엔진-설계.md) | Tensor·gradcheck·레이어·초기화·옵티마이저 설계 결정 |
+| 04 | [결과](docs/04-결과.md) | 전체 비교표 · 그림 해설 · 보너스 실험 |
+| 05 | [검증](docs/05-검증.md) | 게이트 4종 · 테스트 · 재현성 · 정정 기록 |
+| 06 | [한계와 제약](docs/06-한계와-제약.md) | 조건부 충족 · 환경 제약 · 해석상 한계 |
+| 07 | [재현 가이드](docs/07-재현-가이드.md) | 클린 클론부터 검증까지 · Seed 설정 · 문제 해결 |
+| 08 | [학습 기록](docs/08-학습-기록.md) | 공부 순서 · 구현 순서 · 학습 내용 |
+| — | [발표 자료](index.html) | 20장 슬라이드 |
+
+### 학습 기록
+
+구현에 이르는 과정을 정리했습니다. 공부 순서·구현 순서·학습 내용 세 축입니다.
+
+| 문서 | 내용 |
+|---|---|
+| [학습 기록](docs/08-학습-기록.md) | 공부 순서 · 구현 순서 · 학습 내용 |
+| [손유도 노트](docs/hand_derivations.md) | 수식·차원·경계조건 유도 |
+| [학습 맵](docs/learning-map.md) | 단계 · 게이트 · 태스크 진행표 |
+
+<br>
+
+## 기여
+
+이 레포는 미션 제출물이라 외부 기여는 받지 않습니다.
+다만 **재현이 안 되는 지점**을 발견하시면 이슈로 알려주세요 — 그게 이 레포가 가장 중요하게 여기는 피드백입니다.
+
+<br>
+
+<div align="center">
+<sub>숫자는 <a href="reports/experiment_report.md">reports/</a> 에서만 나옵니다 · 문서의 모든 수치는 스크립트가 대조합니다</sub>
+</div>
