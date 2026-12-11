@@ -81,7 +81,7 @@ def train_digits_model(
     d_in = X_tr.shape[1]
     n_classes = Y_tr.shape[1]
 
-    # Consume RNG draws in exact order of probe_a6_1.py E7: W1, W2, then permutation(n)
+    # Consume RNG draws in fixed order: W1, W2, then permutation(n)
     w1_arr = initialize_weights(d_in, hidden, method=init_method, rng=rng)
     w2_arr = initialize_weights(hidden, n_classes, method=init_method, rng=rng)
     perm = rng.permutation(len(X_tr))

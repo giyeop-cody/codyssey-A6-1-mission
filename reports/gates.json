@@ -83,7 +83,7 @@
       ]
     },
     "artifact_sha256": {
-      "reports/xor_init.json": "d29cd76f961b15fc2ec66536ed1afa7ad83696c2cd325489f7f3b5eb11897ea7",
+      "reports/xor_init.json": "7ca08978fa170f3e7172015948b7fa2e2c775d1e016a31a6fa60908840c1001b",
       "reports/xor_report.md": "43df27916df89108a0fd6134e23307e150305fb2458d4dc6bc895a939281eddd",
       "figures/fig2_xor_init_comparison.png": "d93b36a13e59fdf9ce27df5d970ae644002a02d218b1a0993e0481d6ad1c95ad",
       "figures/fig5_init_comparison_zero_random_he.png": "1b10ec8fb66d75ca4027ade0798c3f34711f80c591f83ffe0fbefcc2f9a28bbc"
@@ -107,7 +107,7 @@
       "zero_relu_h8_lr10_rate_pct": 0.0
     },
     "artifact_sha256": {
-      "reports/xor_init.json": "d29cd76f961b15fc2ec66536ed1afa7ad83696c2cd325489f7f3b5eb11897ea7",
+      "reports/xor_init.json": "7ca08978fa170f3e7172015948b7fa2e2c775d1e016a31a6fa60908840c1001b",
       "reports/xor_report.md": "43df27916df89108a0fd6134e23307e150305fb2458d4dc6bc895a939281eddd",
       "figures/fig2_xor_init_comparison.png": "d93b36a13e59fdf9ce27df5d970ae644002a02d218b1a0993e0481d6ad1c95ad",
       "figures/fig3_optimizer_and_activations.png": "b1d9edb5c4d942344cdcc7ac1a6a352e4415e5b9d4257bc5751862bb2d47ae4f"
@@ -230,7 +230,7 @@
         ]
       },
       "artifact_sha256": {
-        "reports/xor_init.json": "d29cd76f961b15fc2ec66536ed1afa7ad83696c2cd325489f7f3b5eb11897ea7",
+        "reports/xor_init.json": "7ca08978fa170f3e7172015948b7fa2e2c775d1e016a31a6fa60908840c1001b",
         "reports/xor_report.md": "43df27916df89108a0fd6134e23307e150305fb2458d4dc6bc895a939281eddd",
         "figures/fig2_xor_init_comparison.png": "d93b36a13e59fdf9ce27df5d970ae644002a02d218b1a0993e0481d6ad1c95ad",
         "figures/fig5_init_comparison_zero_random_he.png": "1b10ec8fb66d75ca4027ade0798c3f34711f80c591f83ffe0fbefcc2f9a28bbc"
@@ -254,7 +254,7 @@
         "zero_relu_h8_lr10_rate_pct": 0.0
       },
       "artifact_sha256": {
-        "reports/xor_init.json": "d29cd76f961b15fc2ec66536ed1afa7ad83696c2cd325489f7f3b5eb11897ea7",
+        "reports/xor_init.json": "7ca08978fa170f3e7172015948b7fa2e2c775d1e016a31a6fa60908840c1001b",
         "reports/xor_report.md": "43df27916df89108a0fd6134e23307e150305fb2458d4dc6bc895a939281eddd",
         "figures/fig2_xor_init_comparison.png": "d93b36a13e59fdf9ce27df5d970ae644002a02d218b1a0993e0481d6ad1c95ad",
         "figures/fig3_optimizer_and_activations.png": "b1d9edb5c4d942344cdcc7ac1a6a352e4415e5b9d4257bc5751862bb2d47ae4f"

@@ -16,7 +16,7 @@ def mse_loss(pred: Tensor, target: Tensor | np.ndarray) -> Tensor:
 def bce_loss(probs: Tensor, target: Tensor | np.ndarray, eps: float = 1e-12) -> Tensor:
     """이진 교차 엔트로피(Binary Cross-Entropy):
 
-    probe_a6_1.py 와 동일한 수치 안정화 규약:
+    수치 안정화 규약:
       L = -mean(y * log(p + eps) + (1 - y) * log(1 - p + eps))
     자동 미분 그래프의 기본 연산(+, -, *, log, mean)만으로 합성되어 역전파된다.
     """

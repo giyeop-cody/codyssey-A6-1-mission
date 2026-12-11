@@ -5,7 +5,7 @@
     "MNIST 분류 시 1 Epoch 에서 정확도 80% 이상인가?" 를 묻는다.
   - 성공 기준 표는 MNIST 를 '(선택) · 소형 실험 기준' 으로 두고 부록이 load_digits() 를 'MNIST 소형판' 으로
     권장하므로 G4 는 examples/digits.py(load_digits) 로 판정한다. 이 파일은 그 해석이 틀렸을 경우까지
-    덮기 위해 **원본 MNIST** 로도 같은 기준을 잰다(스터디로그 03 결정 6 의 약속 이행).
+    덮기 위해 **원본 MNIST** 로도 같은 기준을 잰다.
 
 데이터 처리 (원문 부록: "데이터를 NumPy 배열로 변환하여 사용하는 과정을 반드시 거치도록"):
   1. IDX gzip 4개를 data/mnist/ 에 내려받고 MD5 로 무결성 확인 (data/ 는 .gitignore — 커밋하지 않는다)

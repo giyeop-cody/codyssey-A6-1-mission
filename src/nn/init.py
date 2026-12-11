@@ -6,8 +6,8 @@
   - He Initialization     : N(0, √(2/n_in))에서 샘플링 (ReLU용)
   - Xavier Initialization : N(0, √(2/(n_in+n_out)))에서 샘플링 (Sigmoid/Tanh용)
 
-비교·검증용 변형 (스터디로그 probe_a6_1.py 재현용):
-  - lecun_fan_in          : N(0, √(1/n_in)) (LeCun normal — probe 에서 'xavier' 라벨로 잘못 부르던 식)
+비교·검증용 변형:
+  - lecun_fan_in          : N(0, √(1/n_in)) (LeCun normal — 초기에 'xavier' 라벨로 잘못 부르던 식)
                             별칭 'lecun', 'xavier_fan_in'(하위 호환)
 
 라벨 규칙(2026-10-11 정정): 리포트·그림·README 에서 'xavier' 는 **항상 원문 정의**
@@ -25,7 +25,7 @@ INIT_SPECS: dict[str, str] = {
     "random": "W ~ N(0, 1^2) (표준정규분포)",
     "he": "W ~ N(0, (sqrt(2 / n_in))^2) (ReLU용, 미션 원문 L72)",
     "xavier": "W ~ N(0, (sqrt(2 / (n_in + n_out)))^2) (Sigmoid/Tanh용, 미션 원문 L73)",
-    "lecun_fan_in": "W ~ N(0, (sqrt(1 / n_in))^2) (LeCun normal, 스터디로그 probe 비교용 — 원문 Xavier 아님)",
+    "lecun_fan_in": "W ~ N(0, (sqrt(1 / n_in))^2) (LeCun normal — 원문 Xavier 아님)",
 }
 
 

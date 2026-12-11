@@ -352,7 +352,7 @@ def global_relative_error(
     numerical: np.ndarray,
     floor: float = GRADCHECK_FLOOR,
 ) -> float:
-    """Compute max_i |a_i - n_i| / max(max|a|, max|n|, floor) matching probe_a6_1.py."""
+    """Compute max_i |a_i - n_i| / max(max|a|, max|n|, floor)."""
     a = np.asarray(analytic, dtype=np.float64)
     n = np.asarray(numerical, dtype=np.float64)
     denom = max(float(np.abs(a).max()), float(np.abs(n).max()), floor)
@@ -416,7 +416,7 @@ def dtype_precision_comparison(
     """Compare float64 vs float32 centered finite differences across step sizes (E4).
 
     Reports both:
-      1. Sequential RNG protocol matching studylog probe_a6_1.py E4
+      1. Sequential RNG protocol (E4)
          (float64 best 1.07e-10 @ 1e-5 vs float32 best 3.74e-05 @ 1e-2).
       2. Identical-input protocol (casting the exact same float64 arrays to float32).
     """
@@ -433,7 +433,7 @@ def dtype_precision_comparison(
         z = t_x.matmul(t_w).sigmoid()
         loss = (z * z).sum()
         loss.backward()
-        # Analytic gradient in target dtype matching probe_a6_1.py E4
+        # Analytic gradient in target dtype (E4)
         sig = 1.0 / (1.0 + np.exp(-(xd @ Wd)))
         dLdW = xd.T @ (2.0 * (sig ** 2) * (1.0 - sig))
 
