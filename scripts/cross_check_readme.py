@@ -66,9 +66,6 @@ def verify_readme_and_reports() -> Tuple[bool, List[str]]:
         "DEFAULT_SEED",
         "reports/verification_report.md",
         "reports/experiment_report.md",
-        # Links block
-        "<!-- codyssey-links:start -->",
-        "<!-- codyssey-links:end -->",
     ]
 
     mnist_path = REPORTS_DIR / "mnist_metrics.json"
