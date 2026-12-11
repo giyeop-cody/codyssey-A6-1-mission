@@ -1,7 +1,6 @@
 # A6-1 미션 학습 맵 — NumPy Autograd 엔진
 
-> 자동 생성(`hub/tools/gen_mission_repos.py`) · 원본: [studylog `docs/04-plan.md`](https://github.com/giyeop-cody/codyssey-A6-1-studylog/blob/main/docs/04-plan.md) ·
-> 과정 전체 맵·태스크 보드는 [hub](https://github.com/giyeop-cody/codyssey-A-studylog-hub) `docs/02·03`. **이 파일은 발췌본이며 손으로 갱신하지 않는다.**
+> 계획 문서에서 옮긴 발췌본. **이 파일은 발췌본이며 손으로 갱신하지 않는다.**
 
 ## 1. 단계 (시간·산출물·Done)
 
@@ -44,7 +43,7 @@
 | A6-1-T11 | README·리팩·채점 | `README.md`, `scripts/check_mission.py` | **실측**: `scripts/run_all.py` 1커맨드 재현 · `check_mission.py` 8/8 PASS · `cross_check_readme.py` PASS · `MISSION_STRICT=1 pytest` 전부 PASS (README 사용 예시 실행 테스트 포함) | 4 | T10 | ☑ |
 | A6-1-T12 | 보너스(Dropout/LeakyReLU/L2) | `examples/digits.py`, `figures/fig3..fig4.png` | **실측**: Tanh/LeakyReLU/ELU/Dropout gradcheck ≤6.91e-9 PASS · Dead ReLU 6.2%→0.0% · Dropout(0.2)+WD(1e-3) 과적합 격차 +1.73%p→**+0.69%p**(Test **98.06%**) | 6 | T11 | ☑ |
 
-## 4. 위험 · Plan B (studylog 04-plan 의 원본 표를 그대로 옮긴 것)
+## 4. 위험 · Plan B (원본 계획 표를 그대로 옮긴 것)
 
 | 위험 | 대응 |
 |---|---|

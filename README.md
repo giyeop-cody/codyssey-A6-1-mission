@@ -1,7 +1,3 @@
-<!-- codyssey-links:start -->
-> **Codyssey A6-1** · [과제 정의서](https://github.com/giyeop-cody/codyssey-taskmap/tree/main/A6-1) · [학습과정 기록](https://github.com/giyeop-cody/codyssey-A6-1-studylog) · [코스 허브](https://github.com/giyeop-cody/codyssey-A-studylog-hub)
-<!-- codyssey-links:end -->
-
 <div align="center">
 
 # A6-1 · NumPy AutoGrad 엔진
@@ -168,7 +164,7 @@ codyssey-A6-1-mission/
 │   ├── 07-재현-가이드.md            # 클린 클론부터 검증까지 · Seed 설정 · 문제 해결
 │   ├── 08-학습-기록.md              # 공부 순서 · 구현 순서 · 학습 내용
 │   ├── hand_derivations.md          # 행렬 미분·브로드캐스팅 축소·초기화 분산 보존·수치미분 U-곡선 손유도
-│   └── learning-map.md              # 학습기록 레포(codyssey-A6-1-studylog) 동기화 학습 맵
+│   └── learning-map.md              # 단계·게이트·태스크 학습 맵
 ├── src/
 │   ├── engine/
 │   │   ├── tensor.py                # [4-1] Tensor (data, grad, _backward, backward, unbroadcast)

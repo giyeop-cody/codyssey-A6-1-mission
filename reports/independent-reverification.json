@@ -1,7 +1,6 @@
 {
   "mission": "A6-1",
   "source": {
-    "taskmap_commit": "e032f3468fab2ee1922e7219f8864a3f8c5c1150",
     "evalmap_commit": "f1bafa175c06d0f1e7bc34ba3de99db3d5cf18f6",
     "task_sha256": "062dc9c0ed9c9d64f53d0c7003b80cdbe40e74b7c2beb9f98332ac6b0d4afce6",
     "evaluation_sha256": "3e529f37438ca4f6e7aee6432fbc035666a29c3c5478f7b0969fa5dc7d103c32"
