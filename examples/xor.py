@@ -276,11 +276,6 @@ def deep_linear_gradient_audit(
         "depths": list(depths),
         "num_seeds": NUM_XOR_SEEDS,
         "mean_grad_norm_w1": summary,
-        "studylog_reference": {
-            "depths": [2, 5, 10, 20],
-            "std_1_0": [1.7e1, 1.5e3, 2.5e6, 6.7e12],
-            "xavier_reported": [2.2, 8.4, 76.0, 6.2e3],
-        },
     }
 
 
@@ -289,8 +284,8 @@ def run_xor_experiments() -> Dict[str, object]:
     ensure_dirs(REPORTS_DIR)
 
     # 1. E2 single-seed table (200 epochs, lr=0.5, 2-4-1)
-    # Protocol A: studylog probe_a6_1.py E2 exact reproduction (shared_layer_seed=True).
-    # probe 는 lecun_fan_in(√(1/n_in)) 을 'xavier' 라 불렀다 → 라벨을 실제 식 이름으로 정정(2026-10-11).
+    # Protocol A: E2 exact reproduction (shared_layer_seed=True).
+    # 초기 표기에서 lecun_fan_in(√(1/n_in)) 을 'xavier' 라 불렀다 → 라벨을 실제 식 이름으로 정정(2026-10-11).
     e2_probe_rows: List[Dict[str, object]] = []
     for iname in ("zero", "random", "he", "lecun_fan_in"):
         label = iname
@@ -322,7 +317,7 @@ def run_xor_experiments() -> Dict[str, object]:
             )
             e2_independent_rows.append(res)
 
-    # 2. G3 / E3 20-seed 100-epoch table (matching studylog E3 + Glorot Xavier + Bonus Activations)
+    # 2. G3 / E3 20-seed 100-epoch table (Glorot Xavier + Bonus Activations)
     e3_configs = [
         ("he+relu h4 lr0.5 (소형 설정)", dict(init_method="he", act_name="relu", hidden=4, lr=0.5, bias_init=0.0)),
         ("he+relu h4 lr1.0", dict(init_method="he", act_name="relu", hidden=4, lr=1.0, bias_init=0.0)),
